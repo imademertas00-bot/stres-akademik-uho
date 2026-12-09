@@ -4,7 +4,6 @@ import numpy as np
 import matplotlib.pyplot as plt
 from catboost import CatBoostClassifier
 
-# 1. Konfigurasi Halaman Web Streamlit
 st.set_page_config(
     page_title="Sistem Cerdas Stres Akademik UHO",
     page_icon="🎓",
@@ -12,14 +11,12 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# 2. Daftar 8 Fitur Utama (Urutan harus identik dengan saat pelatihan)
 FITUR_8 = [
     "sleep_quality", "academic_performance", "study_load",
     "teacher_student_relationship", "future_career_concerns",
     "social_support", "peer_pressure", "extracurricular_activities"
 ]
 
-# 3. Muat Model CatBoost yang sudah disimpan (menggunakan cache agar cepat)
 @st.cache_resource
 def muat_model():
     model = CatBoostClassifier()
@@ -28,7 +25,6 @@ def muat_model():
 
 model_catboost = muat_model()
 
-# 4. Basis Pengetahuan: 8 Aturan Utama IF-THEN + 1 Fallback (Forward Chaining - CF)
 BASIS_ATURAN = [
     {
         "id": "R1",
@@ -95,7 +91,6 @@ BASIS_ATURAN = [
     }
 ]
 
-# 5. Fungsi Mesin Inferensi Forward Chaining + Certainty Factor
 def jalankan_inferensi(input_dict):
     df_user = pd.DataFrame([input_dict])[FITUR_8]
     kelas = int(model_catboost.predict(df_user)[0][0])
@@ -125,23 +120,12 @@ def jalankan_inferensi(input_dict):
 
     return kelas, probabilitas, aturan_aktif, round(cf_total, 4)
 
-# ==============================================================================
-# ANTARMUKA PENGGUNA (UI STREAMLIT)
-# ==============================================================================
-
-# Header Utama
-st.title("🎓 Sistem Klasifikasi Stres Akademik & Rekomendasi Manajemen Waktu")
-st.markdown(
-    "**Studi Kasus Mahasiswa Universitas Halu Oleo (UHO)** | "
-    "Integrasi *CatBoost Classifier (8 Fitur)* dan *Forward Chaining – Certainty Factor*"
-)
+st.title("Sistem Klasifikasi Stres Akademik & Rekomendasi Manajemen Waktu")
+st.markdown("Studi Kasus Mahasiswa Universitas Halu Oleo (UHO) | Integrasi CatBoost (8 Fitur) & Forward Chaining - Certainty Factor")
 st.divider()
 
-# Sidebar Kiri: Input Parameter Mahasiswa
 with st.sidebar:
-    st.header("📝 Input Kondisi Akademik")
-    st.caption("Sesuaikan skala di bawah ini dengan kondisi Anda dalam seminggu terakhir:")
-
+    st.header("Input Kondisi Akademik")
     sleep_quality = st.slider("1. Kualitas Tidur (0=Buruk, 5=Sangat Baik)", 0, 5, 2)
     academic_performance = st.slider("2. Performa Akademik / IPK (0=Rendah, 5=Memuaskan)", 0, 5, 3)
     study_load = st.slider("3. Beban Tugas & Kuliah (0=Ringan, 5=Sangat Berat)", 0, 5, 4)
@@ -151,9 +135,6 @@ with st.sidebar:
     peer_pressure = st.slider("7. Tekanan Teman Sebaya (0=Tidak Ada, 5=Tinggi)", 0, 5, 3)
     extracurricular = st.slider("8. Kepadatan Organisasi/UKM (0=Tidak Aktif, 5=Padat)", 0, 5, 3)
 
-    tombol_analisis = st.button("🚀 Analisis & Buat Rekomendasi", type="primary", use_container_width=True)
-
-# Susun dictionary input
 data_mahasiswa = {
     "sleep_quality": sleep_quality,
     "academic_performance": academic_performance,
@@ -165,37 +146,29 @@ data_mahasiswa = {
     "extracurricular_activities": extracurricular
 }
 
-# Jalankan inferensi secara otomatis saat slider digeser atau tombol diklik
 kelas_pred, prob_array, daftar_aturan, cf_gabungan = jalankan_inferensi(data_mahasiswa)
 label_kelas = {0: "Stres Rendah", 1: "Stres Sedang", 2: "Stres Tinggi"}
 status_teks = label_kelas[kelas_pred]
 
-# Tabs Navigasi Utama
 tab1, tab2, tab3 = st.tabs([
-    "📊 Hasil Diagnosis & Rekomendasi",
-    "📈 Perbandingan Model ML (XGBoost vs CatBoost)",
-    "🧠 Basis Pengetahuan Aturan Pakar"
+    "Hasil Diagnosis & Rekomendasi",
+    "Perbandingan Model ML",
+    "Basis Pengetahuan Aturan Pakar"
 ])
 
 with tab1:
-    # Baris 1: Kartu Metrik Ringkasan
     col_m1, col_m2, col_m3 = st.columns(3)
-    with col_m1:
-        st.metric("Prediksi Tingkat Stres", status_teks)
-    with col_m2:
-        st.metric("Keyakinan Model CatBoost", f"{np.max(prob_array)*100:.2f}%")
-    with col_m3:
-        st.metric("Keyakinan Rekomendasi (CF)", f"{cf_gabungan*100:.2f}%")
+    col_m1.metric("Prediksi Tingkat Stres", status_teks)
+    col_m2.metric("Keyakinan Model CatBoost", f"{np.max(prob_array)*100:.2f}%")
+    col_m3.metric("Keyakinan Rekomendasi (CF)", f"{cf_gabungan*100:.2f}%")
 
-    # Alert Banner Berwarna sesuai Kelas Stres
     if kelas_pred == 0:
-        st.success(f"**Status: {status_teks}** — Kondisi stres akademik Anda tergolong terkendali. Pertahankan keseimbangan jadwal belajar dan istirahat Anda.")
+        st.success(f"Status: {status_teks} — Kondisi stres akademik terkendali. Pertahankan keseimbangan jadwal belajar dan istirahat.")
     elif kelas_pred == 1:
-        st.warning(f"**Status: {status_teks}** — Terdeteksi peningkatan tekanan akademik. Diperlukan penyesuaian manajemen waktu agar tidak berlanjut ke stres berat.")
+        st.warning(f"Status: {status_teks} — Terdeteksi peningkatan tekanan akademik. Diperlukan penyesuaian manajemen waktu.")
     else:
-        st.error(f"**Status: {status_teks}** — Tingkat stres akademik Anda tinggi. Segera terapkan langkah prioritas manajemen waktu di bawah ini.")
+        st.error(f"Status: {status_teks} — Tingkat stres akademik tinggi. Segera terapkan langkah prioritas manajemen waktu di bawah ini.")
 
-    # Baris 2: Visualisasi Grafik Probabilitas & Profil Input
     col_g1, col_g2 = st.columns(2)
 
     with col_g1:
@@ -215,38 +188,34 @@ with tab1:
         st.pyplot(fig1)
 
     with col_g2:
-        st.subheader("Profil Skor 8 Faktor Akademik Anda")
+        st.subheader("Profil Skor 8 Faktor Akademik")
         df_profil = pd.DataFrame({
             "Faktor": ["Tidur", "Akademik", "Beban Tugas", "Dosen", "Karier", "Dukungan", "Tekanan", "Organisasi"],
             "Skor": list(data_mahasiswa.values())
+        })
+        st.bar_chart(df_profil.set_index("Faktor"), height=265)
 
-    })
-st.bar_chart(df_profil.set_index("Faktor"), height=265)
-# Baris 3: Rekomendasi Manajemen Waktu dari Forward Chaining - CF
-st.subheader("📋 Strategi Manajemen Waktu Personal (Forward Chaining – Certainty Factor)")
-for r in daftar_aturan:
-with st.container(border=True):
-st.markdown(f"#### 🎯 [{r['id']}] {r['nama']}")
-st.caption(f"Tingkat Keyakinan Aturan ($CF_{{hasil}}$): *{r['cf_hasil']100:.1f}% (Bobot Pakar: {r['cf_pakar']})")
-st.write(r["rekomendasi"])
+    st.subheader("Strategi Manajemen Waktu Personal (Forward Chaining - CF)")
+    for r in daftar_aturan:
+        st.info(f"[{r['id']}] {r['nama']} (Keyakinan Aturan: {r['cf_hasil']*100:.1f}% | Bobot Pakar: {r['cf_pakar']})\n\n{r['rekomendasi']}")
+
 with tab2:
-st.subheader("Hasil Evaluasi Eksperimen Model (Stratified 5-Fold CV & Data Uji)")
-st.write("Perbandingan performa algoritma XGBoost dan CatBoost pada skenario 8 fitur, 19 fitur (tanpa blood_pressure), dan 20 fitur:")
-try:
-df_eksperimen = pd.read_csv("hasil_eksperimen_uho.csv")
-st.dataframe(df_eksperimen, use_container_width=True, hide_index=True)
-except FileNotFoundError:
-st.info("File hasil_eksperimen_uho.csv belum ditemukan di folder yang sama dengan app.py.")
+    st.subheader("Hasil Evaluasi Eksperimen Model (Stratified 5-Fold CV & Data Uji)")
+    try:
+        df_eksperimen = pd.read_csv("hasil_eksperimen_uho.csv")
+        st.dataframe(df_eksperimen, use_container_width=True, hide_index=True)
+    except FileNotFoundError:
+        st.info("File hasil_eksperimen_uho.csv belum ditemukan.")
+
 with tab3:
-st.subheader("Basis Pengetahuan Aturan IF-THEN (Forward Chaining)")
-st.write("Daftar aturan yang digunakan mesin inferensi untuk memetakan hasil prediksi CatBoost dan skor faktor dominan menjadi saran manajemen waktu:")
-df_rules = pd.DataFrame([
-{
-"Kode Aturan": a["id"],
-"Kondisi Pemicu (Premis)": a["nama"],
-"CF Pakar": a["cf_pakar"],
-"Rekomendasi Manajemen Waktu": a["rekomendasi"]
-}
-for a in BASIS_ATURAN
-])
-st.dataframe(df_rules, use_container_width=True, hide_index=True)
+    st.subheader("Basis Pengetahuan Aturan IF-THEN (Forward Chaining)")
+    df_rules = pd.DataFrame([
+        {
+            "Kode Aturan": a["id"],
+            "Kondisi Pemicu": a["nama"],
+            "CF Pakar": a["cf_pakar"],
+            "Rekomendasi Manajemen Waktu": a["rekomendasi"]
+        }
+        for a in BASIS_ATURAN
+    ])
+    st.dataframe(df_rules, use_container_width=True, hide_index=True)

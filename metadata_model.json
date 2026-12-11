@@ -1,0 +1,19 @@
+{
+  "selected_model": "CatBoost",
+  "features": [
+    "sleep_quality",
+    "future_career_concerns",
+    "academic_performance",
+    "extracurricular_activities",
+    "peer_pressure",
+    "teacher_student_relationship",
+    "study_load",
+    "social_support"
+  ],
+  "target": "stress_level",
+  "classes": [
+    0,
+    1,
+    2
+  ]
+}

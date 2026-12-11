@@ -1,7 +1,0 @@
-Skenario,Algoritma,CV_F1_Mean,CV_F1_Std,Accuracy,Precision,Recall,F1_Score
-Model A (8 Fitur Terpilih),XGBoost,0.8826,0.023,0.8682,0.8684,0.8686,0.8683
-Model A (8 Fitur Terpilih),CatBoost,0.8853,0.0181,0.8727,0.8738,0.8734,0.8723
-Model B (19 Fitur - Tanpa blood_pressure),XGBoost,0.8795,0.0278,0.8818,0.8829,0.8823,0.8818
-Model B (19 Fitur - Tanpa blood_pressure),CatBoost,0.8797,0.0254,0.8864,0.8868,0.8865,0.8863
-Model C (20 Fitur - Lengkap),XGBoost,0.8831,0.0256,0.8773,0.8779,0.8775,0.8774
-Model C (20 Fitur - Lengkap),CatBoost,0.8764,0.0276,0.8864,0.8867,0.8866,0.8861

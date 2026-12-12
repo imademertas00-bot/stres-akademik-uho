@@ -4,9 +4,7 @@ import numpy as np
 import json
 from catboost import CatBoostClassifier
 
-# ==========================================
-# 1. KONFIGURASI HALAMAN & CUSTOM CSS WEB
-# ==========================================
+# 1. KONFIGURASI HALAMAN
 st.set_page_config(
     page_title="UHO StressCare | Sistem Deteksi Stres Akademik",
     page_icon="🎓",
@@ -14,25 +12,22 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-st.markdown("""
+# 2. CUSTOM CSS TAMPILAN WEB MODERN
+CSS_STYLE = """
 <style>
-    /* Latar belakang utama */
     .stApp {
         background-color: #F4F7FB;
         font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     }
-    /* Sembunyikan menu bawaan Streamlit agar mirip web asli */
     #MainMenu {visibility: hidden;}
     footer {visibility: hidden;}
     header {visibility: hidden;}
-
-    /* Hero Header Banner */
     .hero-banner {
         background: linear-gradient(135deg, #0F2942 0%, #1E56A0 100%);
-        padding: 2.2rem 2.5rem;
+        padding: 2rem 2.4rem;
         border-radius: 16px;
         color: white;
-        margin-bottom: 1.8rem;
+        margin-bottom: 1.6rem;
         box-shadow: 0 10px 25px rgba(15, 41, 66, 0.15);
     }
     .hero-badge {
@@ -41,31 +36,26 @@ st.markdown("""
         border-radius: 20px;
         font-size: 0.82rem;
         font-weight: 600;
-        letter-spacing: 0.5px;
         display: inline-block;
         margin-bottom: 0.6rem;
     }
     .hero-title {
-        font-size: 2.1rem;
+        font-size: 2rem;
         font-weight: 800;
         margin: 0;
-        line-height: 1.2;
     }
     .hero-subtitle {
-        font-size: 1.02rem;
-        opacity: 0.9;
+        font-size: 1rem;
+        opacity: 0.92;
         margin-top: 0.5rem;
-        max-width: 780px;
     }
-
-    /* Card Container */
     .web-card {
         background-color: #FFFFFF;
-        padding: 1.6rem;
+        padding: 1.4rem;
         border-radius: 14px;
         border: 1px solid #E2E8F0;
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
-        margin-bottom: 1.2rem;
+        margin-bottom: 1rem;
     }
     .section-title {
         color: #0F2942;
@@ -76,11 +66,8 @@ st.markdown("""
     .section-desc {
         color: #64748B;
         font-size: 0.88rem;
-        margin-bottom: 1rem;
     }
-
-    /* Tombol Periksa Utama */
-    div.stButton > button, div[data-testid="stFormSubmitButton"] > button {
+    div[data-testid="stFormSubmitButton"] > button {
         background: linear-gradient(90deg, #1E56A0 0%, #163172 100%);
         color: white;
         font-weight: 700;
@@ -89,8 +76,241 @@ st.markdown("""
         border-radius: 10px;
         border: none;
         width: 100%;
-        transition: all 0.25s ease;
-        box-shadow: 0 4px 14px rgba(30, 86, 160, 0.3);
     }
-    div[data-testid="stFormSubmitButton"] > button:hover {
-        transform: translateY(-2px);
+    .wait-box {
+        background-color: #FFFFFF;
+        border: 2px dashed #CBD5E1;
+        border-radius: 14px;
+        padding: 2.8rem 1.5rem;
+        text-align: center;
+        color: #64748B;
+    }
+    .status-box {
+        padding: 1.5rem;
+        border-radius: 12px;
+        text-align: center;
+        margin-bottom: 1rem;
+    }
+    .status-rendah {
+        background-color: #ECFDF5;
+        border: 2px solid #10B981;
+        color: #065F46;
+    }
+    .status-sedang {
+        background-color: #FFFBEB;
+        border: 2px solid #F59E0B;
+        color: #92400E;
+    }
+    .status-tinggi {
+        background-color: #FEF2F2;
+        border: 2px solid #EF4444;
+        color: #991B1B;
+    }
+    .rec-card {
+        background-color: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-left: 5px solid #1E56A0;
+        padding: 0.95rem 1.1rem;
+        border-radius: 8px;
+        margin-bottom: 0.75rem;
+    }
+</style>
+"""
+st.markdown(CSS_STYLE, unsafe_allow_html=True)
+
+# 3. LOAD MODEL & METADATA
+@st.cache_resource
+def load_assets():
+    model = CatBoostClassifier()
+    model.load_model("model_catboost_uho.cbm")
+    try:
+        with open("metadata_model.json", "r") as f:
+            meta = json.load(f)
+    except Exception:
+        meta = {
+            "fitur": [
+                "anxiety_level", "depression", "sleep_quality",
+                "academic_performance", "study_load",
+                "future_career_concerns", "extracurricular_activities",
+                "social_support"
+            ]
+        }
+    return model, meta
+
+model, meta = load_assets()
+
+# 4. HERO BANNER
+HERO_HTML = """
+<div class="hero-banner">
+    <div class="hero-badge">🎓 UNIVERSITAS HALU OLEO • SISTEM CERDAS KESEHATAN MENTAL</div>
+    <div class="hero-title">UHO StressCare AI</div>
+    <div class="hero-subtitle">
+        Platform deteksi dini tingkat stres akademik mahasiswa berbasis <b>CatBoost Machine Learning</b>
+        dan sistem pakar <b>Forward Chaining – Certainty Factor</b>. Isi seluruh indikator di bawah ini, lalu tekan tombol periksa.
+    </div>
+</div>
+"""
+st.markdown(HERO_HTML, unsafe_allow_html=True)
+
+# 5. LAYOUT UTAMA
+col_form, col_result = st.columns([1.35, 1], gap="large")
+
+with col_form:
+    st.markdown(
+        '<div class="web-card">'
+        '<div class="section-title">📋 Kuesioner 8 Indikator Utama Mahasiswa</div>'
+        '<div class="section-desc">Sesuaikan seluruh skala di bawah ini dengan kondisi Anda dalam 2 minggu terakhir.</div>'
+        '</div>',
+        unsafe_allow_html=True
+    )
+
+    with st.form("form_cek_stres"):
+        c1, c2 = st.columns(2, gap="medium")
+
+        with c1:
+            st.markdown("##### 🧠 Kondisi Psikologis & Fisik")
+            anxiety_level = st.slider("Tingkat Kecemasan (0–21)", 0, 21, 10)
+            depression = st.slider("Tingkat Depresi / Emosional (0–27)", 0, 27, 10)
+            sleep_quality = st.slider("Kualitas Tidur (0=Buruk, 5=Sangat Baik)", 0, 5, 3)
+            social_support = st.slider("Dukungan Sosial Keluarga/Teman (0–3)", 0, 3, 2)
+
+        with c2:
+            st.markdown("##### 📚 Beban Akademik & Karier")
+            academic_performance = st.slider("Performa Akademik / IPK (0=Rendah, 5=Baik)", 0, 5, 3)
+            study_load = st.slider("Beban Studi & Tugas Kuliah (0=Ringan, 5=Berat)", 0, 5, 3)
+            future_career_concerns = st.slider("Kekhawatiran Karier Masa Depan (0–5)", 0, 5, 3)
+            extracurricular_activities = st.slider("Aktivitas Organisasi / Ekskul (0–5)", 0, 5, 2)
+
+        st.markdown("<br>", unsafe_allow_html=True)
+        submitted = st.form_submit_button("🔍 Periksa Tingkat Stres Sekarang")
+
+# 6. SISTEM PAKAR FORWARD CHAINING + CERTAINTY FACTOR
+def hitung_sistem_pakar(kelas_pred, data_input):
+    rekomendasi = []
+    cf_list = []
+
+    def tambah_rule(judul, saran, cf_pakar, cf_user):
+        cf_rule = round(cf_pakar * cf_user, 2)
+        rekomendasi.append((judul, saran, cf_rule))
+        cf_list.append(cf_rule)
+
+    if kelas_pred == 2:
+        tambah_rule(
+            "Konseling Psikologis Prioritas",
+            "Segera jadwalkan sesi konsultasi dengan dosen pembimbing akademik (PA) atau layanan konseling kampus UHO.",
+            0.90, 0.90
+        )
+    if data_input["anxiety_level"] >= 14 or data_input["depression"] >= 15:
+        tambah_rule(
+            "Intervensi Manajemen Kecemasan & Emosi",
+            "Terapkan teknik relaksasi pernapasan 4-7-8, kurangi kafein berlebih, dan batasi overthinking sebelum tidur.",
+            0.85, 0.85
+        )
+    if data_input["sleep_quality"] <= 2:
+        tambah_rule(
+            "Perbaikan Pola & Higienitas Tidur",
+            "Tetapkan jam tidur konsisten minimal 7 jam/malam dan hindari layar gawai 45 menit sebelum tidur.",
+            0.80, 0.85
+        )
+    if data_input["study_load"] >= 4 or data_input["academic_performance"] <= 2:
+        tambah_rule(
+            "Restrukturisasi Jadwal & Prioritas Tugas",
+            "Gunakan metode Pomodoro (25 menit fokus, 5 menit istirahat) dan pecah tugas besar menjadi target harian kecil.",
+            0.80, 0.80
+        )
+    if data_input["future_career_concerns"] >= 4:
+        tambah_rule(
+            "Perencanaan Karier & Portofolio Bertahap",
+            "Diskusikan peta jalan skripsi/karier bersama alumni atau dosen wali untuk mengurangi ketidakpastian pascakampus.",
+            0.75, 0.80
+        )
+    if data_input["social_support"] <= 1:
+        tambah_rule(
+            "Penguatan Koneksi Sosial & Kelompok Belajar",
+            "Bergabung dengan kelompok belajar atau komunitas positif di kampus agar beban akademik tidak dipikul sendirian.",
+            0.75, 0.80
+        )
+    if not rekomendasi:
+        tambah_rule(
+            "Pemeliharaan Keseimbangan Akademik (Preventif)",
+            "Pertahankan pola tidur, manajemen waktu kuliah, dan dukungan sosial yang sudah berjalan baik saat ini.",
+            0.85, 0.85
+        )
+
+    cf_gabungan = cf_list[0]
+    for cf_next in cf_list[1:]:
+        cf_gabungan = cf_gabungan + cf_next * (1 - cf_gabungan)
+
+    return rekomendasi, round(cf_gabungan * 100, 1)
+
+# 7. PANEL HASIL (MUNCUL HANYA SETELAH KLIK PERIKSA)
+with col_result:
+    st.markdown(
+        '<div class="web-card">'
+        '<div class="section-title">📊 Hasil Analisis & Rekomendasi</div>'
+        '<div class="section-desc">Hasil prediksi AI dan keyakinan sistem pakar muncul setelah tombol periksa ditekan.</div>'
+        '</div>',
+        unsafe_allow_html=True
+    )
+
+    if not submitted:
+        st.markdown(
+            '<div class="wait-box">'
+            '<div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🩺</div>'
+            '<div style="font-weight: 700; color: #1E293B; font-size: 1.1rem;">Menunggu Pemeriksaan</div>'
+            '<p style="margin-top: 0.4rem; font-size: 0.92rem;">Atur ke-8 indikator di sebelah kiri, lalu klik tombol <b>Periksa Tingkat Stres Sekarang</b>.</p>'
+            '</div>',
+            unsafe_allow_html=True
+        )
+    else:
+        input_dict = {
+            "anxiety_level": anxiety_level,
+            "depression": depression,
+            "sleep_quality": sleep_quality,
+            "academic_performance": academic_performance,
+            "study_load": study_load,
+            "future_career_concerns": future_career_concerns,
+            "extracurricular_activities": extracurricular_activities,
+            "social_support": social_support
+        }
+        urutan_fitur = meta.get("fitur", list(input_dict.keys()))
+        df_input = pd.DataFrame([[input_dict[f] for f in urutan_fitur]], columns=urutan_fitur)
+
+        pred_kelas = int(model.predict(df_input).flatten()[0])
+        proba = model.predict_proba(df_input)[0]
+        conf_model = round(float(np.max(proba)) * 100, 1)
+
+        label_map = {
+0: ("STRES RENDAH", "status-rendah", "🟢 Kondisi psikologis dan beban akademik Anda tergolong terkendali."),
+1: ("STRES SEDANG", "status-sedang", "🟡 Terdeteksi tekanan akademik/emosional moderat yang perlu dikelola."),
+2: ("STRES TINGGI", "status-tinggi", "🔴 Terdeteksi beban stres tinggi. Disarankan segera melakukan langkah pemulihan.")
+}
+judul_status, css_status, ket_status = label_map[pred_kelas]
+st.markdown(
+f''
+f'KATEGORI TINGKAT STRES'
+f'{judul_status}'
+f'{ket_status}'
+f'',
+unsafe_allow_html=True
+)
+rekomendasi_list, cf_total = hitung_sistem_pakar(pred_kelas, input_dict)
+m1, m2 = st.columns(2)
+m1.metric("Probabilitas CatBoost", f"{conf_model}%")
+m2.metric("Keyakinan Pakar (CF)", f"{cf_total}%")
+with st.expander("Lihat Rincian Probabilitas 3 Kelas"):
+st.write(f"- Stres Rendah: {proba[0]*100:.1f}%")
+st.write(f"- Stres Sedang: {proba[1]*100:.1f}%")
+st.write(f"- Stres Tinggi: {proba[2]*100:.1f}%")
+st.markdown("#### 💡 Rekomendasi Penanganan")
+for judul_rec, isi_rec, cf_item in rekomendasi_list:
+st.markdown(
+f''
+f''
+f'{judul_rec}'
+f'CF: {cf_item:.2f}'
+f''
+f'{isi_rec}'
+f'',
+unsafe_allow_html=True
+)

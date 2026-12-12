@@ -124,17 +124,24 @@ def load_assets():
         with open("metadata_model.json", "r") as f:
             meta = json.load(f)
     except Exception:
-        meta = {
-            "fitur": [
-                "anxiety_level", "depression", "sleep_quality",
-                "academic_performance", "study_load",
-                "future_career_concerns", "extracurricular_activities",
-                "social_support"
-            ]
-        }
+        meta = {}
     return model, meta
 
 model, meta = load_assets()
+
+# Ambil batas min/max dari metadata_model.json jika ada, atau pakai skala standar dataset
+batas = meta.get("batas_fitur", meta.get("feature_ranges", {}))
+def get_range(nama_fitur, def_min, def_max, def_val):
+    if isinstance(batas, dict) and nama_fitur in batas:
+        info = batas[nama_fitur]
+        if isinstance(info, dict):
+            mn = int(info.get("min", def_min))
+            mx = int(info.get("max", def_max))
+            return mn, mx, (mn + mx) // 2
+        elif isinstance(info, (list, tuple)) and len(info) >= 2:
+            mn, mx = int(info[0]), int(info[1])
+            return mn, mx, (mn + mx) // 2
+    return def_min, def_max, def_val
 
 HERO_HTML = (
     '<div class="hero-banner">'
@@ -163,17 +170,31 @@ with col_form:
 
         with c1:
             st.markdown("##### 🧠 Kondisi Psikologis & Fisik")
-            anxiety_level = st.slider("Tingkat Kecemasan (0–21)", 0, 21, 10)
-            depression = st.slider("Tingkat Depresi / Emosional (0–27)", 0, 27, 10)
-            sleep_quality = st.slider("Kualitas Tidur (0=Buruk, 5=Sangat Baik)", 0, 5, 3)
-            social_support = st.slider("Dukungan Sosial Keluarga/Teman (0–3)", 0, 3, 2)
+            mn, mx, vl = get_range("anxiety_level", 0, 21, 10)
+            anxiety_level = st.slider(f"Tingkat Kecemasan ({mn}–{mx})", mn, mx, vl)
+
+            mn, mx, vl = get_range("depression", 0, 27, 10)
+            depression = st.slider(f"Tingkat Depresi / Emosional ({mn}–{mx})", mn, mx, vl)
+
+            mn, mx, vl = get_range("sleep_quality", 0, 5, 3)
+            sleep_quality = st.slider(f"Kualitas Tidur ({mn}=Buruk, {mx}=Sangat Baik)", mn, mx, vl)
+
+            mn, mx, vl = get_range("social_support", 0, 3, 2)
+            social_support = st.slider(f"Dukungan Sosial Keluarga/Teman ({mn}–{mx})", mn, mx, vl)
 
         with c2:
             st.markdown("##### 📚 Beban Akademik & Karier")
-            academic_performance = st.slider("Performa Akademik / IPK (0=Rendah, 5=Baik)", 0, 5, 3)
-            study_load = st.slider("Beban Studi & Tugas Kuliah (0=Ringan, 5=Berat)", 0, 5, 3)
-            future_career_concerns = st.slider("Kekhawatiran Karier Masa Depan (0–5)", 0, 5, 3)
-            extracurricular_activities = st.slider("Aktivitas Organisasi / Ekskul (0–5)", 0, 5, 2)
+            mn, mx, vl = get_range("academic_performance", 0, 5, 3)
+            academic_performance = st.slider(f"Performa Akademik / IPK ({mn}=Rendah, {mx}=Baik)", mn, mx, vl)
+
+            mn, mx, vl = get_range("study_load", 0, 5, 3)
+            study_load = st.slider(f"Beban Studi & Tugas Kuliah ({mn}=Ringan, {mx}=Berat)", mn, mx, vl)
+
+            mn, mx, vl = get_range("future_career_concerns", 0, 5, 3)
+            future_career_concerns = st.slider(f"Kekhawatiran Karier Masa Depan ({mn}–{mx})", mn, mx, vl)
+
+            mn, mx, vl = get_range("extracurricular_activities", 0, 5, 2)
+            extracurricular_activities = st.slider(f"Aktivitas Organisasi / Ekskul ({mn}–{mx})", mn, mx, vl)
 
         st.markdown("<br>", unsafe_allow_html=True)
         submitted = st.form_submit_button("🔍 Periksa Tingkat Stres Sekarang")
@@ -259,25 +280,24 @@ with col_result:
             "anxiety_level": anxiety_level,
             "depression": depression,
             "sleep_quality": sleep_quality,
-            "academic_performance": academic_performance,
-            "study_load": study_load,
-            "future_career_concerns": future_career_concerns,
-            "extracurricular_activities": extracurricular_activities,
-            "social_support": social_support
-        }
-        urutan_fitur = meta.get("fitur", list(input_dict.keys()))
-        df_input = pd.DataFrame([[input_dict[f] for f in urutan_fitur]], columns=urutan_fitur)
-
-        pred_kelas = int(model.predict(df_input).flatten()[0])
-        proba = model.predict_proba(df_input)[0]
-        conf_model = round(float(np.max(proba)) * 100, 1)
-
-        label_map = {
-            0: ("STRES RENDAH", "status-rendah", "🟢 Kondisi psikologis dan beban akademik Anda tergolong terkendali."),
-            1: ("STRES SEDANG", "status-sedang", "🟡 Terdeteksi tekanan akademik/emosional moderat yang perlu dikelola."),
-            2: ("STRES TINGGI", "status-tinggi", "🔴 Terdeteksi beban stres tinggi. Disarankan segera melakukan langkah pemulihan.")
-        }
-
+"academic_performance": academic_performance,
+"study_load": study_load,
+"future_career_concerns": future_career_concerns,
+"extracurricular_activities": extracurricular_activities,
+"social_support": social_support
+}
+# Gunakan urutan fitur langsung dari dalam file model CatBoost agar tidak pernah mismatch
+urutan_model = list(model.feature_names_) if model.feature_names_ else list(input_dict.keys())
+baris_data = [input_dict.get(col, 0) for col in urutan_model]
+df_input = pd.DataFrame([baris_data], columns=urutan_model)
+pred_kelas = int(model.predict(df_input).flatten()[0])
+proba = model.predict_proba(df_input)[0]
+conf_model = round(float(np.max(proba)) * 100, 1)
+label_map = {
+0: ("STRES RENDAH", "status-rendah", "🟢 Kondisi psikologis dan beban akademik Anda tergolong terkendali."),
+1: ("STRES SEDANG", "status-sedang", "🟡 Terdeteksi tekanan akademik/emosional moderat yang perlu dikelola."),
+2: ("STRES TINGGI", "status-tinggi", "🔴 Terdeteksi beban stres tinggi. Disarankan segera melakukan langkah pemulihan.")
+}
 judul_status, css_status, ket_status = label_map[pred_kelas]
 st.markdown(
 f''

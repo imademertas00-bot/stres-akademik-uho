@@ -5,7 +5,7 @@ import json
 from catboost import CatBoostClassifier
 
 st.set_page_config(
-    page_title="UHO StressCare | Sistem Deteksi Stres Akademik",
+    page_title="UHO StressCare | Deteksi Stres Akademik & Manajemen Waktu",
     page_icon="🎓",
     layout="wide",
     initial_sidebar_state="collapsed"
@@ -134,11 +134,11 @@ model, meta = load_assets()
 
 HERO_HTML = (
     '<div class="hero-banner">'
-    '<div class="hero-badge">🎓 UNIVERSITAS HALU OLEO • KOMPARASI XGBOOST & CATBOOST + SISTEM PAKAR</div>'
+    '<div class="hero-badge">🎓 UNIVERSITAS HALU OLEO • ANALISIS STRES AKADEMIK & MANAJEMEN WAKTU</div>'
     '<div class="hero-title">UHO StressCare AI</div>'
     '<div class="hero-subtitle">'
-    'Sistem klasifikasi tingkat stres akademik mahasiswa Universitas Halu Oleo menggunakan model terbaik hasil '
-    'komparasi <b>XGBoost & CatBoost</b> yang terintegrasi dengan sistem pakar <b>Forward Chaining – Certainty Factor</b>.'
+    'Sistem klasifikasi tingkat stres akademik dan rekomendasi <b>manajemen waktu</b> mahasiswa Universitas Halu Oleo '
+    'menggunakan komparasi <b>XGBoost & CatBoost</b> serta sistem pakar <b>Forward Chaining – Certainty Factor</b>.'
     '</div></div>'
 )
 st.markdown(HERO_HTML, unsafe_allow_html=True)
@@ -148,7 +148,7 @@ col_form, col_result = st.columns([1.35, 1], gap="large")
 with col_form:
     st.markdown(
         '<div class="web-card">'
-        '<div class="section-title">📋 Kuesioner 8 Indikator Akademik & Sosial Mahasiswa UHO</div>'
+        '<div class="section-title">📋 Kuesioner 8 Indikator Akademik & Manajemen Waktu Mahasiswa UHO</div>'
         '<div class="section-desc">Isi setiap indikator sesuai skala asli kuesioner (0–5 untuk indikator umum, 0–3 untuk dukungan sosial).</div>'
         '</div>',
         unsafe_allow_html=True
@@ -158,9 +158,9 @@ with col_form:
         c1, c2 = st.columns(2, gap="medium")
 
         with c1:
-            st.markdown("##### 📚 Akademik & Masa Depan")
+            st.markdown("##### ⏱️ Manajemen Waktu & Beban Studi")
             sleep_quality = st.slider(
-                "1. Kualitas Tidur (0 = Sangat Buruk, 5 = Sangat Baik)", 0, 5, 2
+                "1. Kualitas & Keteraturan Tidur (0 = Sangat Buruk, 5 = Sangat Baik)", 0, 5, 2
             )
             academic_performance = st.slider(
                 "2. Performa Akademik / IPK (0 = Sangat Rendah, 5 = Sangat Baik)", 0, 5, 3
@@ -173,7 +173,7 @@ with col_form:
             )
 
         with c2:
-            st.markdown("##### 🤝 Lingkungan Kampus & Sosial")
+            st.markdown("##### 🤝 Lingkungan Kampus & Aktivitas")
             teacher_student_relationship = st.slider(
                 "4. Hubungan Dosen–Mahasiswa (0 = Tidak Nyaman, 5 = Sangat Nyaman)", 0, 5, 3
             )
@@ -188,7 +188,7 @@ with col_form:
             )
 
         st.markdown("<br>", unsafe_allow_html=True)
-        submitted = st.form_submit_button("🔍 Periksa Tingkat Stres Sekarang")
+        submitted = st.form_submit_button("🔍 Analisis Stres & Rekomendasi Manajemen Waktu")
 
 
 def hitung_sistem_pakar(kelas_pred, data_input):
@@ -202,50 +202,50 @@ def hitung_sistem_pakar(kelas_pred, data_input):
 
     if kelas_pred == 2:
         tambah_rule(
-            "Konseling Akademik & Psikologis Prioritas",
-            "Segera jadwalkan konsultasi dengan Dosen Pembimbing Akademik (PA) atau layanan konseling mahasiswa UHO.",
+            "Konseling Akademik & Evaluasi Jadwal Prioritas",
+            "Segera jadwalkan konsultasi dengan Dosen Pembimbing Akademik (PA) atau layanan konseling mahasiswa UHO untuk menata ulang beban studi.",
             0.90, 0.90
         )
     if data_input["sleep_quality"] <= 2:
         tambah_rule(
-            "Perbaikan Pola & Higienitas Tidur (Sleep Hygiene)",
-            "Tetapkan jam tidur teratur minimal 7 jam/malam dan hindari begadang mengerjakan laporan/tugas mendekati tenggat.",
+            "Penjadwalan Tidur Teratur (Time-Blocking Istirahat)",
+            "Tetapkan batas waktu berhenti belajar malam dan pastikan durasi tidur minimal 7 jam/malam agar ritme sirkadian tetap terjaga.",
             0.85, 0.85
         )
     if data_input["study_load"] >= 4 or data_input["academic_performance"] <= 2:
         tambah_rule(
-            "Restrukturisasi Jadwal & Manajemen Tugas Kuliah",
-            "Gunakan teknik Pomodoro (25 menit fokus, 5 menit istirahat) dan susun skala prioritas laporan praktikum serta tugas.",
+            "Alokasi Waktu Belajar & Prioritas Tugas (Pomodoro & Eisenhower)",
+            "Gunakan teknik Pomodoro (25 menit fokus, 5 menit istirahat) serta kelompokkan laporan praktikum dan tugas berdasarkan urgensi tenggat.",
             0.85, 0.80
         )
     if data_input["future_career_concerns"] >= 4:
         tambah_rule(
-            "Perencanaan Studi Lanjut & Kesiapan Karier",
-            "Susun peta jalan target semester hingga skripsi dan diskusikan prospek karier bersama dosen wali atau alumni.",
+            "Alokasi Waktu Mingguan untuk Perencanaan Karier",
+            "Sisihkan 60 menit tiap akhir pekan untuk menyusun peta jalan studi hingga skripsi dan berdiskusi dengan dosen wali atau alumni.",
             0.80, 0.80
         )
     if data_input["teacher_student_relationship"] <= 2:
         tambah_rule(
-            "Optimalisasi Komunikasi & Bimbingan Dosen",
-            "Manfaatkan jam konsultasi akademik secara terstruktur dengan menyiapkan daftar pertanyaan sebelum menemui dosen.",
+            "Penjadwalan Konsultasi Terstruktur dengan Dosen",
+            "Manfaatkan jam bimbingan akademik secara terjadwal dengan menyiapkan daftar pertanyaan inti sebelum menemui dosen.",
             0.75, 0.80
         )
     if data_input["social_support"] <= 1 or data_input["peer_pressure"] >= 4:
         tambah_rule(
-            "Penguatan Dukungan Sosial & Regulasi Tekanan Sebaya",
-            "Bangun kelompok belajar yang suportif di kampus dan kurangi perbandingan pencapaian sosial yang memicu tekanan.",
+            "Sesi Belajar Kelompok & Regulasi Tekanan Sebaya",
+            "Jadwalkan belajar bersama kelompok studi yang suportif dan batasi distraksi perbandingan pencapaian di media sosial.",
             0.80, 0.80
         )
     if data_input["extracurricular_activities"] >= 4 and data_input["study_load"] >= 4:
         tambah_rule(
-            "Penyeimbangan Beban Organisasi dan Akademik",
-            "Evaluasi kembali keterlibatan kepanitiaan/UKM agar tidak berbenturan dengan jadwal kuliah dan praktikum utama.",
+            "Audit Komitmen & Penyeimbangan Waktu Organisasi vs Kuliah",
+            "Evaluasi kembali alokasi waktu kepanitiaan/UKM menggunakan prinsip Pareto (80/20) agar tidak mengorbankan jadwal kuliah dan praktikum.",
             0.75, 0.85
         )
     if not rekomendasi:
         tambah_rule(
-            "Pemeliharaan Keseimbangan Akademik (Preventif)",
-            "Pertahankan pola tidur, manajemen beban belajar, dan dukungan sosial yang sudah berjalan baik saat ini.",
+            "Pemeliharaan Ritme Manajemen Waktu (Preventif)",
+            "Pertahankan pembagian waktu kuliah, jadwal tidur, dan keseimbangan aktivitas sosial yang sudah berjalan baik saat ini.",
             0.85, 0.85
         )
 
@@ -259,8 +259,8 @@ def hitung_sistem_pakar(kelas_pred, data_input):
 with col_result:
     st.markdown(
         '<div class="web-card">'
-        '<div class="section-title">📊 Hasil Analisis & Rekomendasi</div>'
-        '<div class="section-desc">Hasil prediksi model CatBoost (terbaik dari komparasi XGBoost vs CatBoost) dan keyakinan pakar.</div>'
+        '<div class="section-title">📊 Hasil Deteksi Stres & Rekomendasi Manajemen Waktu</div>'
+        '<div class="section-desc">Hasil klasifikasi CatBoost dan rekomendasi strategi manajemen waktu berbasis Certainty Factor.</div>'
         '</div>',
         unsafe_allow_html=True
     )
@@ -269,8 +269,8 @@ with col_result:
         st.markdown(
             '<div class="wait-box">'
             '<div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🩺</div>'
-            '<div style="font-weight: 700; color: #1E293B; font-size: 1.1rem;">Menunggu Pemeriksaan</div>'
-            '<p style="margin-top: 0.4rem; font-size: 0.92rem;">Isi ke-8 indikator sesuai skala kuesioner di sebelah kiri, lalu klik tombol <b>Periksa Tingkat Stres Sekarang</b>.</p>'
+            '<div style="font-weight: 700; color: #1E293B; font-size: 1.1rem;">Menunggu Analisis</div>'
+            '<p style="margin-top: 0.4rem; font-size: 0.92rem;">Isi ke-8 indikator sesuai skala kuesioner di sebelah kiri, lalu klik tombol <b>Analisis Stres & Rekomendasi Manajemen Waktu</b>.</p>'
             '</div>',
             unsafe_allow_html=True
         )
@@ -295,9 +295,9 @@ with col_result:
         conf_model = round(float(np.max(proba)) * 100, 1)
 
         label_map = {
-            0: ("STRES RENDAH", "status-rendah", "🟢 Kondisi beban akademik dan lingkungan sosial Anda tergolong terkendali."),
-            1: ("STRES SEDANG", "status-sedang", "🟡 Terdeteksi tekanan akademik/sosial moderat yang perlu dikelola."),
-            2: ("STRES TINGGI", "status-tinggi", "🔴 Terdeteksi beban stres tinggi. Disarankan segera melakukan langkah pemulihan.")
+            0: ("STRES RENDAH", "status-rendah", "🟢 Manajemen waktu dan beban akademik Anda tergolong seimbang serta terkendali."),
+            1: ("STRES SEDANG", "status-sedang", "🟡 Terdeteksi tekanan akademik/waktu moderat yang memerlukan penataan prioritas."),
+            2: ("STRES TINGGI", "status-tinggi", "🔴 Terdeteksi beban stres tinggi. Disarankan segera melakukan restrukturisasi jadwal dan pemulihan.")
         }
         judul_status, css_status, ket_status = label_map[pred_kelas]
 
@@ -322,7 +322,7 @@ with col_result:
             st.write(f"- Stres Tinggi: {proba[2]*100:.1f}%")
             st.caption(f"Urutan fitur model: {urutan_model}")
 
-        st.markdown("#### 💡 Rekomendasi Penanganan")
+        st.markdown("#### 💡 Rekomendasi Strategi Manajemen Waktu")
         for judul_rec, isi_rec, cf_item in rekomendasi_list:
             st.markdown(
                 f'<div class="rec-card">'

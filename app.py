@@ -277,3 +277,33 @@ with col_result:
             1: ("STRES SEDANG", "status-sedang", "🟡 Terdeteksi tekanan akademik/emosional moderat yang perlu dikelola."),
             2: ("STRES TINGGI", "status-tinggi", "🔴 Terdeteksi beban stres tinggi. Disarankan segera melakukan langkah pemulihan.")
         }
+
+judul_status, css_status, ket_status = label_map[pred_kelas]
+st.markdown(
+f''
+f'KATEGORI TINGKAT STRES'
+f'{judul_status}'
+f'{ket_status}'
+f'',
+unsafe_allow_html=True
+)
+rekomendasi_list, cf_total = hitung_sistem_pakar(pred_kelas, input_dict)
+m1, m2 = st.columns(2)
+m1.metric("Probabilitas CatBoost", f"{conf_model}%")
+m2.metric("Keyakinan Pakar (CF)", f"{cf_total}%")
+with st.expander("Lihat Rincian Probabilitas 3 Kelas"):
+st.write(f"- Stres Rendah: {proba[0]*100:.1f}%")
+st.write(f"- Stres Sedang: {proba[1]*100:.1f}%")
+st.write(f"- Stres Tinggi: {proba[2]*100:.1f}%")
+st.markdown("#### 💡 Rekomendasi Penanganan")
+for judul_rec, isi_rec, cf_item in rekomendasi_list:
+st.markdown(
+f''
+f''
+f'{judul_rec}'
+f'CF: {cf_item:.2f}'
+f''
+f'{isi_rec}'
+f'',
+unsafe_allow_html=True
+)

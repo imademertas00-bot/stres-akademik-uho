@@ -4,7 +4,6 @@ import numpy as np
 import json
 from catboost import CatBoostClassifier
 
-# 1. KONFIGURASI HALAMAN
 st.set_page_config(
     page_title="UHO StressCare | Sistem Deteksi Stres Akademik",
     page_icon="🎓",
@@ -12,7 +11,6 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# 2. CUSTOM CSS TAMPILAN WEB MODERN
 CSS_STYLE = """
 <style>
     .stApp {
@@ -118,7 +116,6 @@ CSS_STYLE = """
 """
 st.markdown(CSS_STYLE, unsafe_allow_html=True)
 
-# 3. LOAD MODEL & METADATA
 @st.cache_resource
 def load_assets():
     model = CatBoostClassifier()
@@ -139,20 +136,17 @@ def load_assets():
 
 model, meta = load_assets()
 
-# 4. HERO BANNER
-HERO_HTML = """
-<div class="hero-banner">
-    <div class="hero-badge">🎓 UNIVERSITAS HALU OLEO • SISTEM CERDAS KESEHATAN MENTAL</div>
-    <div class="hero-title">UHO StressCare AI</div>
-    <div class="hero-subtitle">
-        Platform deteksi dini tingkat stres akademik mahasiswa berbasis <b>CatBoost Machine Learning</b>
-        dan sistem pakar <b>Forward Chaining – Certainty Factor</b>. Isi seluruh indikator di bawah ini, lalu tekan tombol periksa.
-    </div>
-</div>
-"""
+HERO_HTML = (
+    '<div class="hero-banner">'
+    '<div class="hero-badge">🎓 UNIVERSITAS HALU OLEO • SISTEM CERDAS KESEHATAN MENTAL</div>'
+    '<div class="hero-title">UHO StressCare AI</div>'
+    '<div class="hero-subtitle">'
+    'Platform deteksi dini tingkat stres akademik mahasiswa berbasis <b>CatBoost Machine Learning</b> '
+    'dan sistem pakar <b>Forward Chaining – Certainty Factor</b>. Isi seluruh indikator di bawah ini, lalu tekan tombol periksa.'
+    '</div></div>'
+)
 st.markdown(HERO_HTML, unsafe_allow_html=True)
 
-# 5. LAYOUT UTAMA
 col_form, col_result = st.columns([1.35, 1], gap="large")
 
 with col_form:
@@ -184,7 +178,6 @@ with col_form:
         st.markdown("<br>", unsafe_allow_html=True)
         submitted = st.form_submit_button("🔍 Periksa Tingkat Stres Sekarang")
 
-# 6. SISTEM PAKAR FORWARD CHAINING + CERTAINTY FACTOR
 def hitung_sistem_pakar(kelas_pred, data_input):
     rekomendasi = []
     cf_list = []
@@ -243,7 +236,6 @@ def hitung_sistem_pakar(kelas_pred, data_input):
 
     return rekomendasi, round(cf_gabungan * 100, 1)
 
-# 7. PANEL HASIL (MUNCUL HANYA SETELAH KLIK PERIKSA)
 with col_result:
     st.markdown(
         '<div class="web-card">'
@@ -281,36 +273,7 @@ with col_result:
         conf_model = round(float(np.max(proba)) * 100, 1)
 
         label_map = {
-0: ("STRES RENDAH", "status-rendah", "🟢 Kondisi psikologis dan beban akademik Anda tergolong terkendali."),
-1: ("STRES SEDANG", "status-sedang", "🟡 Terdeteksi tekanan akademik/emosional moderat yang perlu dikelola."),
-2: ("STRES TINGGI", "status-tinggi", "🔴 Terdeteksi beban stres tinggi. Disarankan segera melakukan langkah pemulihan.")
-}
-judul_status, css_status, ket_status = label_map[pred_kelas]
-st.markdown(
-f''
-f'KATEGORI TINGKAT STRES'
-f'{judul_status}'
-f'{ket_status}'
-f'',
-unsafe_allow_html=True
-)
-rekomendasi_list, cf_total = hitung_sistem_pakar(pred_kelas, input_dict)
-m1, m2 = st.columns(2)
-m1.metric("Probabilitas CatBoost", f"{conf_model}%")
-m2.metric("Keyakinan Pakar (CF)", f"{cf_total}%")
-with st.expander("Lihat Rincian Probabilitas 3 Kelas"):
-st.write(f"- Stres Rendah: {proba[0]*100:.1f}%")
-st.write(f"- Stres Sedang: {proba[1]*100:.1f}%")
-st.write(f"- Stres Tinggi: {proba[2]*100:.1f}%")
-st.markdown("#### 💡 Rekomendasi Penanganan")
-for judul_rec, isi_rec, cf_item in rekomendasi_list:
-st.markdown(
-f''
-f''
-f'{judul_rec}'
-f'CF: {cf_item:.2f}'
-f''
-f'{isi_rec}'
-f'',
-unsafe_allow_html=True
-)
+            0: ("STRES RENDAH", "status-rendah", "🟢 Kondisi psikologis dan beban akademik Anda tergolong terkendali."),
+            1: ("STRES SEDANG", "status-sedang", "🟡 Terdeteksi tekanan akademik/emosional moderat yang perlu dikelola."),
+            2: ("STRES TINGGI", "status-tinggi", "🔴 Terdeteksi beban stres tinggi. Disarankan segera melakukan langkah pemulihan.")
+        }

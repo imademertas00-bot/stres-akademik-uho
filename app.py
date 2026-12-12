@@ -148,8 +148,8 @@ col_form, col_result = st.columns([1.35, 1], gap="large")
 with col_form:
     st.markdown(
         '<div class="web-card">'
-        '<div class="section-title">📋 Kuesioner 8 Indikator Utama Mahasiswa (Skala Likert 1–5)</div>'
-        '<div class="section-desc">Pilih nilai 1 (Sangat Rendah/Tidak Pernah) hingga 5 (Sangat Tinggi/Selalu) sesuai kuesioner UHO.</div>'
+        '<div class="section-title">📋 Kuesioner 8 Indikator Akademik & Sosial Mahasiswa UHO</div>'
+        '<div class="section-desc">Isi setiap indikator sesuai skala asli kuesioner (0–5 untuk indikator umum, 0–3 untuk dukungan sosial).</div>'
         '</div>',
         unsafe_allow_html=True
     )
@@ -158,35 +158,37 @@ with col_form:
         c1, c2 = st.columns(2, gap="medium")
 
         with c1:
-            st.markdown("##### 🧠 Kondisi Psikologis & Fisik")
-            q_anxiety = st.slider("1. Tingkat Kecemasan Akademik (1–5)", 1, 5, 3)
-            q_depression = st.slider("2. Tekanan Emosional / Depresi (1–5)", 1, 5, 3)
-            q_sleep = st.slider("3. Kualitas Tidur (1=Sangat Buruk, 5=Sangat Baik)", 1, 5, 3)
-            q_social = st.slider("4. Dukungan Sosial Keluarga/Teman (1–5)", 1, 5, 3)
+            st.markdown("##### 📚 Akademik & Masa Depan")
+            sleep_quality = st.slider(
+                "1. Kualitas Tidur (0 = Sangat Buruk, 5 = Sangat Baik)", 0, 5, 2
+            )
+            academic_performance = st.slider(
+                "2. Performa Akademik / IPK (0 = Sangat Rendah, 5 = Sangat Baik)", 0, 5, 3
+            )
+            study_load = st.slider(
+                "3. Beban Belajar & Tugas Kuliah (0 = Ringan, 5 = Sangat Berat)", 0, 5, 3
+            )
+            future_career_concerns = st.slider(
+                "5. Kekhawatiran Karier Masa Depan (0 = Tidak Khawatir, 5 = Sangat Khawatir)", 0, 5, 3
+            )
 
         with c2:
-            st.markdown("##### 📚 Beban Akademik & Karier")
-            q_academic = st.slider("5. Performa Akademik / IPK (1=Rendah, 5=Sangat Baik)", 1, 5, 3)
-            q_studyload = st.slider("6. Beban Studi & Tugas Kuliah (1=Ringan, 5=Sangat Berat)", 1, 5, 3)
-            q_career = st.slider("7. Kekhawatiran Karier Masa Depan (1–5)", 1, 5, 3)
-            q_extra = st.slider("8. Aktivitas Organisasi / Ekskul (1–5)", 1, 5, 3)
+            st.markdown("##### 🤝 Lingkungan Kampus & Sosial")
+            teacher_student_relationship = st.slider(
+                "4. Hubungan Dosen–Mahasiswa (0 = Tidak Nyaman, 5 = Sangat Nyaman)", 0, 5, 3
+            )
+            social_support = st.slider(
+                "6. Dukungan Sosial Keluarga/Teman (0 = Tidak Ada, 3 = Sangat Kuat)", 0, 3, 2
+            )
+            peer_pressure = st.slider(
+                "7. Tekanan Teman Sebaya (0 = Tidak Ada, 5 = Sangat Tinggi)", 0, 5, 2
+            )
+            extracurricular_activities = st.slider(
+                "8. Aktivitas Ekstrakurikuler / Organisasi (0 = Tidak Aktif, 5 = Sangat Padat)", 0, 5, 2
+            )
 
         st.markdown("<br>", unsafe_allow_html=True)
         submitted = st.form_submit_button("🔍 Periksa Tingkat Stres Sekarang")
-
-
-# Fungsi konversi skala kuesioner UHO (1-5) ke skala asli dataset latih model
-def konversi_ke_skala_model(q_anx, q_dep, q_slp, q_aca, q_lod, q_car, q_ext, q_soc):
-    return {
-        "anxiety_level": round((q_anx - 1) * (21.0 / 4.0)),            # 1-5 -> 0-21
-        "depression": round((q_dep - 1) * (27.0 / 4.0)),               # 1-5 -> 0-27
-        "sleep_quality": round((q_slp - 1) * (5.0 / 4.0)),             # 1-5 -> 0-5
-        "academic_performance": round((q_aca - 1) * (5.0 / 4.0)),      # 1-5 -> 0-5
-        "study_load": round((q_lod - 1) * (5.0 / 4.0)),                # 1-5 -> 0-5
-        "future_career_concerns": round((q_car - 1) * (5.0 / 4.0)),    # 1-5 -> 0-5
-        "extracurricular_activities": round((q_ext - 1) * (5.0 / 4.0)),  # 1-5 -> 0-5
-        "social_support": round((q_soc - 1) * (3.0 / 4.0))             # 1-5 -> 0-3
-    }
 
 
 def hitung_sistem_pakar(kelas_pred, data_input):
@@ -200,44 +202,50 @@ def hitung_sistem_pakar(kelas_pred, data_input):
 
     if kelas_pred == 2:
         tambah_rule(
-            "Konseling Psikologis Prioritas",
-            "Segera jadwalkan sesi konsultasi dengan dosen pembimbing akademik (PA) atau layanan konseling kampus UHO.",
+            "Konseling Akademik & Psikologis Prioritas",
+            "Segera jadwalkan konsultasi dengan Dosen Pembimbing Akademik (PA) atau layanan konseling mahasiswa UHO.",
             0.90, 0.90
-        )
-    if data_input["anxiety_level"] >= 14 or data_input["depression"] >= 15:
-        tambah_rule(
-            "Intervensi Manajemen Kecemasan & Emosi",
-            "Terapkan teknik relaksasi pernapasan 4-7-8, kurangi kafein berlebih, dan batasi overthinking sebelum tidur.",
-            0.85, 0.85
         )
     if data_input["sleep_quality"] <= 2:
         tambah_rule(
-            "Perbaikan Pola & Higienitas Tidur",
-            "Tetapkan jam tidur konsisten minimal 7 jam/malam dan hindari layar gawai 45 menit sebelum tidur.",
-            0.80, 0.85
+            "Perbaikan Pola & Higienitas Tidur (Sleep Hygiene)",
+            "Tetapkan jam tidur teratur minimal 7 jam/malam dan hindari begadang mengerjakan laporan/tugas mendekati tenggat.",
+            0.85, 0.85
         )
     if data_input["study_load"] >= 4 or data_input["academic_performance"] <= 2:
         tambah_rule(
-            "Restrukturisasi Jadwal & Prioritas Tugas",
-            "Gunakan metode Pomodoro (25 menit fokus, 5 menit istirahat) dan pecah tugas besar menjadi target harian kecil.",
-            0.80, 0.80
+            "Restrukturisasi Jadwal & Manajemen Tugas Kuliah",
+            "Gunakan teknik Pomodoro (25 menit fokus, 5 menit istirahat) dan susun skala prioritas laporan praktikum serta tugas.",
+            0.85, 0.80
         )
     if data_input["future_career_concerns"] >= 4:
         tambah_rule(
-            "Perencanaan Karier & Portofolio Bertahap",
-            "Diskusikan peta jalan skripsi/karier bersama alumni atau dosen wali untuk mengurangi ketidakpastian pascakampus.",
+            "Perencanaan Studi Lanjut & Kesiapan Karier",
+            "Susun peta jalan target semester hingga skripsi dan diskusikan prospek karier bersama dosen wali atau alumni.",
+            0.80, 0.80
+        )
+    if data_input["teacher_student_relationship"] <= 2:
+        tambah_rule(
+            "Optimalisasi Komunikasi & Bimbingan Dosen",
+            "Manfaatkan jam konsultasi akademik secara terstruktur dengan menyiapkan daftar pertanyaan sebelum menemui dosen.",
             0.75, 0.80
         )
-    if data_input["social_support"] <= 1:
+    if data_input["social_support"] <= 1 or data_input["peer_pressure"] >= 4:
         tambah_rule(
-            "Penguatan Koneksi Sosial & Kelompok Belajar",
-            "Bergabung dengan kelompok belajar atau komunitas positif di kampus agar beban akademik tidak dipikul sendirian.",
-            0.75, 0.80
+            "Penguatan Dukungan Sosial & Regulasi Tekanan Sebaya",
+            "Bangun kelompok belajar yang suportif di kampus dan kurangi perbandingan pencapaian sosial yang memicu tekanan.",
+            0.80, 0.80
+        )
+    if data_input["extracurricular_activities"] >= 4 and data_input["study_load"] >= 4:
+        tambah_rule(
+            "Penyeimbangan Beban Organisasi dan Akademik",
+            "Evaluasi kembali keterlibatan kepanitiaan/UKM agar tidak berbenturan dengan jadwal kuliah dan praktikum utama.",
+            0.75, 0.85
         )
     if not rekomendasi:
         tambah_rule(
             "Pemeliharaan Keseimbangan Akademik (Preventif)",
-            "Pertahankan pola tidur, manajemen waktu kuliah, dan dukungan sosial yang sudah berjalan baik saat ini.",
+            "Pertahankan pola tidur, manajemen beban belajar, dan dukungan sosial yang sudah berjalan baik saat ini.",
             0.85, 0.85
         )
 
@@ -262,15 +270,21 @@ with col_result:
             '<div class="wait-box">'
             '<div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🩺</div>'
             '<div style="font-weight: 700; color: #1E293B; font-size: 1.1rem;">Menunggu Pemeriksaan</div>'
-            '<p style="margin-top: 0.4rem; font-size: 0.92rem;">Atur ke-8 indikator kuesioner (skala 1–5) di sebelah kiri, lalu klik tombol <b>Periksa Tingkat Stres Sekarang</b>.</p>'
+            '<p style="margin-top: 0.4rem; font-size: 0.92rem;">Isi ke-8 indikator sesuai skala kuesioner di sebelah kiri, lalu klik tombol <b>Periksa Tingkat Stres Sekarang</b>.</p>'
             '</div>',
             unsafe_allow_html=True
         )
     else:
-        input_dict = konversi_ke_skala_model(
-            q_anxiety, q_depression, q_sleep, q_academic,
-            q_studyload, q_career, q_extra, q_social
-        )
+        input_dict = {
+            "sleep_quality": sleep_quality,
+            "academic_performance": academic_performance,
+            "study_load": study_load,
+            "teacher_student_relationship": teacher_student_relationship,
+            "future_career_concerns": future_career_concerns,
+            "social_support": social_support,
+            "peer_pressure": peer_pressure,
+            "extracurricular_activities": extracurricular_activities
+        }
 
         urutan_model = list(model.feature_names_) if model.feature_names_ else list(input_dict.keys())
         baris_data = [input_dict.get(col, 0) for col in urutan_model]
@@ -281,8 +295,8 @@ with col_result:
         conf_model = round(float(np.max(proba)) * 100, 1)
 
         label_map = {
-            0: ("STRES RENDAH", "status-rendah", "🟢 Kondisi psikologis dan beban akademik Anda tergolong terkendali."),
-            1: ("STRES SEDANG", "status-sedang", "🟡 Terdeteksi tekanan akademik/emosional moderat yang perlu dikelola."),
+            0: ("STRES RENDAH", "status-rendah", "🟢 Kondisi beban akademik dan lingkungan sosial Anda tergolong terkendali."),
+            1: ("STRES SEDANG", "status-sedang", "🟡 Terdeteksi tekanan akademik/sosial moderat yang perlu dikelola."),
             2: ("STRES TINGGI", "status-tinggi", "🔴 Terdeteksi beban stres tinggi. Disarankan segera melakukan langkah pemulihan.")
         }
         judul_status, css_status, ket_status = label_map[pred_kelas]
@@ -302,11 +316,11 @@ with col_result:
         m1.metric("Probabilitas CatBoost", f"{conf_model}%")
         m2.metric("Keyakinan Pakar (CF)", f"{cf_total}%")
 
-        with st.expander("Lihat Rincian Probabilitas & Hasil Konversi Skala"):
+        with st.expander("Lihat Rincian Probabilitas 3 Kelas & Data Input"):
             st.write(f"- Stres Rendah: {proba[0]*100:.1f}%")
             st.write(f"- Stres Sedang: {proba[1]*100:.1f}%")
             st.write(f"- Stres Tinggi: {proba[2]*100:.1f}%")
-            st.caption(f"Nilai terkonversi ke skala dataset latih: {input_dict}")
+            st.caption(f"Urutan fitur model: {urutan_model}")
 
         st.markdown("#### 💡 Rekomendasi Penanganan")
         for judul_rec, isi_rec, cf_item in rekomendasi_list:

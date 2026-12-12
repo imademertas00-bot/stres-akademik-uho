@@ -1,108 +1,96 @@
-        """, unsafe_allow_html=True)
-    else:
-        # Susun urutan fitur sesuai pelatihan model.
-        input_dict = {
-            "anxiety_level": anxiety_level,
-            "depression": depression,
-            "sleep_quality": sleep_quality,
-            "academic_performance": academic_performance,
-            "study_load": study_load,
-            "future_career_concerns": future_career_concerns,
-            "extracurricular_activities": extracurricular_activities,
-            "social_support": social_support
-        }
+import streamlit as st
+import pandas as pd
+import numpy as np
+import json
+from catboost import CatBoostClassifier
 
-        urutan_fitur = meta.get("fitur", list(input_dict.keys()))
+# ==========================================
+# 1. KONFIGURASI HALAMAN & CUSTOM CSS WEB
+# ==========================================
+st.set_page_config(
+    page_title="UHO StressCare | Sistem Deteksi Stres Akademik",
+    page_icon="🎓",
+    layout="wide",
+    initial_sidebar_state="collapsed"
+)
 
-        # Pastikan seluruh fitur yang dibutuhkan model tersedia.
-        fitur_hilang = [fitur for fitur in urutan_fitur if fitur not in input_dict]
-        if fitur_hilang:
-            st.error(
-                "Fitur berikut tidak ditemukan pada input aplikasi: "
-                + ", ".join(fitur_hilang)
-            )
-            st.stop()
+st.markdown("""
+<style>
+    /* Latar belakang utama */
+    .stApp {
+        background-color: #F4F7FB;
+        font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+    /* Sembunyikan menu bawaan Streamlit agar mirip web asli */
+    #MainMenu {visibility: hidden;}
+    footer {visibility: hidden;}
+    header {visibility: hidden;}
 
-        df_input = pd.DataFrame(
-            [[input_dict[fitur] for fitur in urutan_fitur]],
-            columns=urutan_fitur
-        )
+    /* Hero Header Banner */
+    .hero-banner {
+        background: linear-gradient(135deg, #0F2942 0%, #1E56A0 100%);
+        padding: 2.2rem 2.5rem;
+        border-radius: 16px;
+        color: white;
+        margin-bottom: 1.8rem;
+        box-shadow: 0 10px 25px rgba(15, 41, 66, 0.15);
+    }
+    .hero-badge {
+        background-color: rgba(255, 255, 255, 0.18);
+        padding: 5px 14px;
+        border-radius: 20px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+        display: inline-block;
+        margin-bottom: 0.6rem;
+    }
+    .hero-title {
+        font-size: 2.1rem;
+        font-weight: 800;
+        margin: 0;
+        line-height: 1.2;
+    }
+    .hero-subtitle {
+        font-size: 1.02rem;
+        opacity: 0.9;
+        margin-top: 0.5rem;
+        max-width: 780px;
+    }
 
-        # Prediksi kelas dan probabilitas dari CatBoost.
-        pred_kelas = int(np.asarray(model.predict(df_input)).flatten()[0])
-        proba = model.predict_proba(df_input)[0]
-        conf_model = round(float(np.max(proba)) * 100, 1)
+    /* Card Container */
+    .web-card {
+        background-color: #FFFFFF;
+        padding: 1.6rem;
+        border-radius: 14px;
+        border: 1px solid #E2E8F0;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+        margin-bottom: 1.2rem;
+    }
+    .section-title {
+        color: #0F2942;
+        font-size: 1.15rem;
+        font-weight: 700;
+        margin-bottom: 0.2rem;
+    }
+    .section-desc {
+        color: #64748B;
+        font-size: 0.88rem;
+        margin-bottom: 1rem;
+    }
 
-        label_map = {
-            0: (
-                "STRES RENDAH",
-                "status-rendah",
-                "🟢 Kondisi psikologis dan beban akademik Anda tergolong terkendali."
-            ),
-            1: (
-                "STRES SEDANG",
-                "status-sedang",
-                "🟡 Terdeteksi tekanan akademik/emosional moderat yang perlu dikelola."
-            ),
-            2: (
-                "STRES TINGGI",
-                "status-tinggi",
-                "🔴 Terdeteksi beban stres tinggi. Disarankan segera melakukan langkah pemulihan."
-            )
-        }
-
-        if pred_kelas not in label_map:
-            st.error(
-                f"Label kelas hasil model ({pred_kelas}) tidak dikenali. "
-                "Periksa kembali pemetaan label pada dataset."
-            )
-            st.stop()
-
-        judul_status, css_status, ket_status = label_map[pred_kelas]
-
-        st.markdown(
-            f"""
-            <div class="status-box {css_status}">
-                <div style="font-size:0.85rem; font-weight:700; letter-spacing:0.5px;">
-                    KATEGORI TINGKAT STRES
-                </div>
-                <h2 style="margin:0.45rem 0;">{judul_status}</h2>
-                <p style="margin:0;">{ket_status}</p>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
-
-        # Metrik probabilitas model dan CF sistem pakar.
-        rekomendasi_list, cf_total = hitung_sistem_pakar(pred_kelas, input_dict)
-
-        m1, m2 = st.columns(2)
-        m1.metric("Probabilitas Model CatBoost", f"{conf_model}%")
-        m2.metric("Keyakinan Pakar (CF Gabungan)", f"{cf_total}%")
-
-        # Rincian probabilitas tiga kelas.
-        with st.expander("Lihat Rincian Probabilitas Tiap Kelas"):
-            st.write(f"- **Stres Rendah:** {proba[0] * 100:.1f}%")
-            st.write(f"- **Stres Sedang:** {proba[1] * 100:.1f}%")
-            st.write(f"- **Stres Tinggi:** {proba[2] * 100:.1f}%")
-
-        st.markdown("#### 💡 Rekomendasi Penanganan Terpersonalisasi")
-
-        for judul_rec, isi_rec, cf_item in rekomendasi_list:
-            st.markdown(
-                f"""
-                <div class="rec-card">
-                    <strong>{judul_rec}</strong><br>
-                    <span style="font-size:0.85rem; color:#64748B;">
-                        CF Rule: {cf_item:.2f}
-                    </span>
-                    <p style="margin:0.55rem 0 0 0;">{isi_rec}</p>
-                </div>
-                """,
-                unsafe_allow_html=True
-            )
-
-        st.caption(
-            "Catatan: Hasil ini merupakan keluaran model klasifikasi dan sistem rekomendasi, "
-            "bukan diagnosis medis atau psikologis."
-        )
+    /* Tombol Periksa Utama */
+    div.stButton > button, div[data-testid="stFormSubmitButton"] > button {
+        background: linear-gradient(90deg, #1E56A0 0%, #163172 100%);
+        color: white;
+        font-weight: 700;
+        font-size: 1.05rem;
+        padding: 0.75rem 1.5rem;
+        border-radius: 10px;
+        border: none;
+        width: 100%;
+        transition: all 0.25s ease;
+        box-shadow: 0 4px 14px rgba(30, 86, 160, 0.3);
+    }
+    div[data-testid="stFormSubmitButton"] > button:hover {
+        transform: translateY(-2px);

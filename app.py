@@ -117,6 +117,7 @@ CSS_STYLE = """
 """
 st.markdown(CSS_STYLE, unsafe_allow_html=True)
 
+
 @st.cache_resource
 def load_assets():
     model = CatBoostClassifier()
@@ -128,30 +129,16 @@ def load_assets():
         meta = {}
     return model, meta
 
+
 model, meta = load_assets()
-
-# Ambil batas min/max dari metadata_model.json jika ada, atau pakai skala standar dataset
-batas = meta.get("batas_fitur", meta.get("feature_ranges", {}))
-
-def get_range(nama_fitur, def_min, def_max, def_val):
-    if isinstance(batas, dict) and nama_fitur in batas:
-        info = batas[nama_fitur]
-        if isinstance(info, dict):
-            mn = int(info.get("min", def_min))
-            mx = int(info.get("max", def_max))
-            return mn, mx, (mn + mx) // 2
-        elif isinstance(info, (list, tuple)) and len(info) >= 2:
-            mn, mx = int(info[0]), int(info[1])
-            return mn, mx, (mn + mx) // 2
-    return def_min, def_max, def_val
 
 HERO_HTML = (
     '<div class="hero-banner">'
-    '<div class="hero-badge">🎓 UNIVERSITAS HALU OLEO • SISTEM CERDAS KESEHATAN MENTAL</div>'
+    '<div class="hero-badge">🎓 UNIVERSITAS HALU OLEO • KOMPARASI XGBOOST & CATBOOST + SISTEM PAKAR</div>'
     '<div class="hero-title">UHO StressCare AI</div>'
     '<div class="hero-subtitle">'
-    'Platform deteksi dini tingkat stres akademik mahasiswa berbasis <b>CatBoost Machine Learning</b> '
-    'dan sistem pakar <b>Forward Chaining – Certainty Factor</b>. Isi seluruh indikator di bawah ini, lalu tekan tombol periksa.'
+    'Sistem klasifikasi tingkat stres akademik mahasiswa Universitas Halu Oleo menggunakan model terbaik hasil '
+    'komparasi <b>XGBoost & CatBoost</b> yang terintegrasi dengan sistem pakar <b>Forward Chaining – Certainty Factor</b>.'
     '</div></div>'
 )
 st.markdown(HERO_HTML, unsafe_allow_html=True)
@@ -161,8 +148,8 @@ col_form, col_result = st.columns([1.35, 1], gap="large")
 with col_form:
     st.markdown(
         '<div class="web-card">'
-        '<div class="section-title">📋 Kuesioner 8 Indikator Utama Mahasiswa</div>'
-        '<div class="section-desc">Sesuaikan seluruh skala di bawah ini dengan kondisi Anda dalam 2 minggu terakhir.</div>'
+        '<div class="section-title">📋 Kuesioner 8 Indikator Utama Mahasiswa (Skala Likert 1–5)</div>'
+        '<div class="section-desc">Pilih nilai 1 (Sangat Rendah/Tidak Pernah) hingga 5 (Sangat Tinggi/Selalu) sesuai kuesioner UHO.</div>'
         '</div>',
         unsafe_allow_html=True
     )
@@ -172,34 +159,35 @@ with col_form:
 
         with c1:
             st.markdown("##### 🧠 Kondisi Psikologis & Fisik")
-            mn, mx, vl = get_range("anxiety_level", 0, 21, 10)
-            anxiety_level = st.slider(f"Tingkat Kecemasan ({mn}–{mx})", mn, mx, vl)
-
-            mn, mx, vl = get_range("depression", 0, 27, 10)
-            depression = st.slider(f"Tingkat Depresi / Emosional ({mn}–{mx})", mn, mx, vl)
-
-            mn, mx, vl = get_range("sleep_quality", 0, 5, 3)
-            sleep_quality = st.slider(f"Kualitas Tidur ({mn}=Buruk, {mx}=Sangat Baik)", mn, mx, vl)
-
-            mn, mx, vl = get_range("social_support", 0, 3, 2)
-            social_support = st.slider(f"Dukungan Sosial Keluarga/Teman ({mn}–{mx})", mn, mx, vl)
+            q_anxiety = st.slider("1. Tingkat Kecemasan Akademik (1–5)", 1, 5, 3)
+            q_depression = st.slider("2. Tekanan Emosional / Depresi (1–5)", 1, 5, 3)
+            q_sleep = st.slider("3. Kualitas Tidur (1=Sangat Buruk, 5=Sangat Baik)", 1, 5, 3)
+            q_social = st.slider("4. Dukungan Sosial Keluarga/Teman (1–5)", 1, 5, 3)
 
         with c2:
             st.markdown("##### 📚 Beban Akademik & Karier")
-            mn, mx, vl = get_range("academic_performance", 0, 5, 3)
-            academic_performance = st.slider(f"Performa Akademik / IPK ({mn}=Rendah, {mx}=Baik)", mn, mx, vl)
-
-            mn, mx, vl = get_range("study_load", 0, 5, 3)
-            study_load = st.slider(f"Beban Studi & Tugas Kuliah ({mn}=Ringan, {mx}=Berat)", mn, mx, vl)
-
-            mn, mx, vl = get_range("future_career_concerns", 0, 5, 3)
-            future_career_concerns = st.slider(f"Kekhawatiran Karier Masa Depan ({mn}–{mx})", mn, mx, vl)
-
-            mn, mx, vl = get_range("extracurricular_activities", 0, 5, 2)
-            extracurricular_activities = st.slider(f"Aktivitas Organisasi / Ekskul ({mn}–{mx})", mn, mx, vl)
+            q_academic = st.slider("5. Performa Akademik / IPK (1=Rendah, 5=Sangat Baik)", 1, 5, 3)
+            q_studyload = st.slider("6. Beban Studi & Tugas Kuliah (1=Ringan, 5=Sangat Berat)", 1, 5, 3)
+            q_career = st.slider("7. Kekhawatiran Karier Masa Depan (1–5)", 1, 5, 3)
+            q_extra = st.slider("8. Aktivitas Organisasi / Ekskul (1–5)", 1, 5, 3)
 
         st.markdown("<br>", unsafe_allow_html=True)
         submitted = st.form_submit_button("🔍 Periksa Tingkat Stres Sekarang")
+
+
+# Fungsi konversi skala kuesioner UHO (1-5) ke skala asli dataset latih model
+def konversi_ke_skala_model(q_anx, q_dep, q_slp, q_aca, q_lod, q_car, q_ext, q_soc):
+    return {
+        "anxiety_level": round((q_anx - 1) * (21.0 / 4.0)),            # 1-5 -> 0-21
+        "depression": round((q_dep - 1) * (27.0 / 4.0)),               # 1-5 -> 0-27
+        "sleep_quality": round((q_slp - 1) * (5.0 / 4.0)),             # 1-5 -> 0-5
+        "academic_performance": round((q_aca - 1) * (5.0 / 4.0)),      # 1-5 -> 0-5
+        "study_load": round((q_lod - 1) * (5.0 / 4.0)),                # 1-5 -> 0-5
+        "future_career_concerns": round((q_car - 1) * (5.0 / 4.0)),    # 1-5 -> 0-5
+        "extracurricular_activities": round((q_ext - 1) * (5.0 / 4.0)),  # 1-5 -> 0-5
+        "social_support": round((q_soc - 1) * (3.0 / 4.0))             # 1-5 -> 0-3
+    }
+
 
 def hitung_sistem_pakar(kelas_pred, data_input):
     rekomendasi = []
@@ -259,11 +247,12 @@ def hitung_sistem_pakar(kelas_pred, data_input):
 
     return rekomendasi, round(cf_gabungan * 100, 1)
 
+
 with col_result:
     st.markdown(
         '<div class="web-card">'
         '<div class="section-title">📊 Hasil Analisis & Rekomendasi</div>'
-        '<div class="section-desc">Hasil prediksi AI dan keyakinan sistem pakar muncul setelah tombol periksa ditekan.</div>'
+        '<div class="section-desc">Hasil prediksi model CatBoost (terbaik dari komparasi XGBoost vs CatBoost) dan keyakinan pakar.</div>'
         '</div>',
         unsafe_allow_html=True
     )
@@ -273,25 +262,18 @@ with col_result:
             '<div class="wait-box">'
             '<div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🩺</div>'
             '<div style="font-weight: 700; color: #1E293B; font-size: 1.1rem;">Menunggu Pemeriksaan</div>'
-            '<p style="margin-top: 0.4rem; font-size: 0.92rem;">Atur ke-8 indikator di sebelah kiri, lalu klik tombol <b>Periksa Tingkat Stres Sekarang</b>.</p>'
+            '<p style="margin-top: 0.4rem; font-size: 0.92rem;">Atur ke-8 indikator kuesioner (skala 1–5) di sebelah kiri, lalu klik tombol <b>Periksa Tingkat Stres Sekarang</b>.</p>'
             '</div>',
             unsafe_allow_html=True
         )
     else:
-        input_dict = {
-            "anxiety_level": anxiety_level,
-            "depression": depression,
-            "sleep_quality": sleep_quality,
-            "academic_performance": academic_performance,
-            "study_load": study_load,
-            "future_career_concerns": future_career_concerns,
-            "extracurricular_activities": extracurricular_activities,
-            "social_support": social_support
-        }
+        input_dict = konversi_ke_skala_model(
+            q_anxiety, q_depression, q_sleep, q_academic,
+            q_studyload, q_career, q_extra, q_social
+        )
 
-        # Gunakan urutan fitur langsung dari dalam file model CatBoost agar tidak mismatch
         urutan_model = list(model.feature_names_) if model.feature_names_ else list(input_dict.keys())
-        baris_data = [input_dict.get(col, 3) for col in urutan_model]
+        baris_data = [input_dict.get(col, 0) for col in urutan_model]
         df_input = pd.DataFrame([baris_data], columns=urutan_model)
 
         pred_kelas = int(model.predict(df_input).flatten()[0])
@@ -320,10 +302,11 @@ with col_result:
         m1.metric("Probabilitas CatBoost", f"{conf_model}%")
         m2.metric("Keyakinan Pakar (CF)", f"{cf_total}%")
 
-        with st.expander("Lihat Rincian Probabilitas 3 Kelas"):
+        with st.expander("Lihat Rincian Probabilitas & Hasil Konversi Skala"):
             st.write(f"- Stres Rendah: {proba[0]*100:.1f}%")
             st.write(f"- Stres Sedang: {proba[1]*100:.1f}%")
             st.write(f"- Stres Tinggi: {proba[2]*100:.1f}%")
+            st.caption(f"Nilai terkonversi ke skala dataset latih: {input_dict}")
 
         st.markdown("#### 💡 Rekomendasi Penanganan")
         for judul_rec, isi_rec, cf_item in rekomendasi_list:

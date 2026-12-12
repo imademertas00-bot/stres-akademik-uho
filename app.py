@@ -111,6 +111,7 @@ CSS_STYLE = """
         padding: 0.95rem 1.1rem;
         border-radius: 8px;
         margin-bottom: 0.75rem;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
     }
 </style>
 """
@@ -131,6 +132,7 @@ model, meta = load_assets()
 
 # Ambil batas min/max dari metadata_model.json jika ada, atau pakai skala standar dataset
 batas = meta.get("batas_fitur", meta.get("feature_ranges", {}))
+
 def get_range(nama_fitur, def_min, def_max, def_val):
     if isinstance(batas, dict) and nama_fitur in batas:
         info = batas[nama_fitur]
@@ -280,50 +282,58 @@ with col_result:
             "anxiety_level": anxiety_level,
             "depression": depression,
             "sleep_quality": sleep_quality,
-"academic_performance": academic_performance,
-"study_load": study_load,
-"future_career_concerns": future_career_concerns,
-"extracurricular_activities": extracurricular_activities,
-"social_support": social_support
-}
-# Gunakan urutan fitur langsung dari dalam file model CatBoost agar tidak pernah mismatch
-urutan_model = list(model.feature_names_) if model.feature_names_ else list(input_dict.keys())
-baris_data = [input_dict.get(col, 0) for col in urutan_model]
-df_input = pd.DataFrame([baris_data], columns=urutan_model)
-pred_kelas = int(model.predict(df_input).flatten()[0])
-proba = model.predict_proba(df_input)[0]
-conf_model = round(float(np.max(proba)) * 100, 1)
-label_map = {
-0: ("STRES RENDAH", "status-rendah", "🟢 Kondisi psikologis dan beban akademik Anda tergolong terkendali."),
-1: ("STRES SEDANG", "status-sedang", "🟡 Terdeteksi tekanan akademik/emosional moderat yang perlu dikelola."),
-2: ("STRES TINGGI", "status-tinggi", "🔴 Terdeteksi beban stres tinggi. Disarankan segera melakukan langkah pemulihan.")
-}
-judul_status, css_status, ket_status = label_map[pred_kelas]
-st.markdown(
-f''
-f'KATEGORI TINGKAT STRES'
-f'{judul_status}'
-f'{ket_status}'
-f'',
-unsafe_allow_html=True
-)
-rekomendasi_list, cf_total = hitung_sistem_pakar(pred_kelas, input_dict)
-m1, m2 = st.columns(2)
-m1.metric("Probabilitas CatBoost", f"{conf_model}%")
-m2.metric("Keyakinan Pakar (CF)", f"{cf_total}%")
-with st.expander("Lihat Rincian Probabilitas 3 Kelas"):
-st.write(f"- Stres Rendah: {proba[0]*100:.1f}%")
-st.write(f"- Stres Sedang: {proba[1]*100:.1f}%")
-st.write(f"- Stres Tinggi: {proba[2]*100:.1f}%")
-st.markdown("#### 💡 Rekomendasi Penanganan")
-for judul_rec, isi_rec, cf_item in rekomendasi_list:
-st.markdown(
-f''
-f''
-f'{judul_rec}'
-f'CF: {cf_item:.2f}'
-f''
-f'{isi_rec}'
-f'',
-unsafe_allow_html=True
-)
+            "academic_performance": academic_performance,
+            "study_load": study_load,
+            "future_career_concerns": future_career_concerns,
+            "extracurricular_activities": extracurricular_activities,
+            "social_support": social_support
+        }
+
+        # Gunakan urutan fitur langsung dari dalam file model CatBoost agar tidak mismatch
+        urutan_model = list(model.feature_names_) if model.feature_names_ else list(input_dict.keys())
+        baris_data = [input_dict.get(col, 3) for col in urutan_model]
+        df_input = pd.DataFrame([baris_data], columns=urutan_model)
+
+        pred_kelas = int(model.predict(df_input).flatten()[0])
+        proba = model.predict_proba(df_input)[0]
+        conf_model = round(float(np.max(proba)) * 100, 1)
+
+        label_map = {
+            0: ("STRES RENDAH", "status-rendah", "🟢 Kondisi psikologis dan beban akademik Anda tergolong terkendali."),
+            1: ("STRES SEDANG", "status-sedang", "🟡 Terdeteksi tekanan akademik/emosional moderat yang perlu dikelola."),
+            2: ("STRES TINGGI", "status-tinggi", "🔴 Terdeteksi beban stres tinggi. Disarankan segera melakukan langkah pemulihan.")
+        }
+        judul_status, css_status, ket_status = label_map[pred_kelas]
+
+        st.markdown(
+            f'<div class="status-box {css_status}">'
+            f'<div style="font-size: 0.85rem; font-weight: 700; letter-spacing: 0.05em;">KATEGORI TINGKAT STRES</div>'
+            f'<div style="font-size: 1.75rem; font-weight: 800; margin: 0.3rem 0;">{judul_status}</div>'
+            f'<div style="font-size: 0.92rem;">{ket_status}</div>'
+            f'</div>',
+            unsafe_allow_html=True
+        )
+
+        rekomendasi_list, cf_total = hitung_sistem_pakar(pred_kelas, input_dict)
+
+        m1, m2 = st.columns(2)
+        m1.metric("Probabilitas CatBoost", f"{conf_model}%")
+        m2.metric("Keyakinan Pakar (CF)", f"{cf_total}%")
+
+        with st.expander("Lihat Rincian Probabilitas 3 Kelas"):
+            st.write(f"- Stres Rendah: {proba[0]*100:.1f}%")
+            st.write(f"- Stres Sedang: {proba[1]*100:.1f}%")
+            st.write(f"- Stres Tinggi: {proba[2]*100:.1f}%")
+
+        st.markdown("#### 💡 Rekomendasi Penanganan")
+        for judul_rec, isi_rec, cf_item in rekomendasi_list:
+            st.markdown(
+                f'<div class="rec-card">'
+                f'<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">'
+                f'<span style="font-weight: 700; color: #0F2942; font-size: 0.98rem;">{judul_rec}</span>'
+                f'<span style="background-color: #E0E7FF; color: #1E40AF; padding: 2px 10px; border-radius: 12px; font-size: 0.78rem; font-weight: 700;">CF: {cf_item:.2f}</span>'
+                f'</div>'
+                f'<div style="color: #334155; font-size: 0.9rem; line-height: 1.45;">{isi_rec}</div>'
+                f'</div>',
+                unsafe_allow_html=True
+            )

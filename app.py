@@ -1,221 +1,108 @@
-import streamlit as st
-import pandas as pd
-import numpy as np
-import matplotlib.pyplot as plt
-from catboost import CatBoostClassifier
-
-st.set_page_config(
-    page_title="Sistem Cerdas Stres Akademik UHO",
-    page_icon="🎓",
-    layout="wide",
-    initial_sidebar_state="expanded"
-)
-
-FITUR_8 = [
-    "sleep_quality", "academic_performance", "study_load",
-    "teacher_student_relationship", "future_career_concerns",
-    "social_support", "peer_pressure", "extracurricular_activities"
-]
-
-@st.cache_resource
-def muat_model():
-    model = CatBoostClassifier()
-    model.load_model("model_catboost_uho.cbm")
-    return model
-
-model_catboost = muat_model()
-
-BASIS_ATURAN = [
-    {
-        "id": "R1",
-        "nama": "Beban Tugas Tinggi & Kurang Tidur (Stres Tinggi)",
-        "kondisi": lambda f: f["prediksi_stres"] == 2 and f["study_load"] >= 4 and f["sleep_quality"] <= 2,
-        "rekomendasi": "Terapkan Matriks Eisenhower (prioritaskan tugas mendesak-penting) dan kunci jadwal tidur minimal 7 jam sebelum pukul 23.00 WITA.",
-        "cf_pakar": 0.90
-    },
-    {
-        "id": "R2",
-        "nama": "Organisasi Terlalu Padat & Akademik Menurun (Stres Tinggi)",
-        "kondisi": lambda f: f["prediksi_stres"] == 2 and f["extracurricular_activities"] >= 4 and f["academic_performance"] <= 2,
-        "rekomendasi": "Kurangi sementara kegiatan organisasi/UKM non-prioritas dan alokasikan blok waktu wajib 2 jam/hari khusus mengejar materi kuliah.",
-        "cf_pakar": 0.85
-    },
-    {
-        "id": "R3",
-        "nama": "Kecemasan Karier & Kelulusan Tinggi (Stres Tinggi)",
-        "kondisi": lambda f: f["prediksi_stres"] == 2 and f["future_career_concerns"] >= 4,
-        "rekomendasi": "Pecah target jangka panjang (skripsi/karier) menjadi target mingguan kecil (micro-goals) dan jadwalkan konsultasi dengan Dosen PA.",
-        "cf_pakar": 0.80
-    },
-    {
-        "id": "R4",
-        "nama": "Beban Tugas Menengah & Pola Tidur Terganggu (Stres Sedang)",
-        "kondisi": lambda f: f["prediksi_stres"] == 1 and f["study_load"] >= 3 and f["sleep_quality"] <= 3,
-        "rekomendasi": "Gunakan teknik Pomodoro (25 menit fokus belajar, 5 menit istirahat) di sore/malam hari agar tugas selesai tanpa begadang.",
-        "cf_pakar": 0.85
-    },
-    {
-        "id": "R5",
-        "nama": "Bentrok Jadwal Kuliah & Organisasi (Stres Sedang)",
-        "kondisi": lambda f: f["prediksi_stres"] == 1 and f["extracurricular_activities"] >= 3 and f["study_load"] >= 3,
-        "rekomendasi": "Terapkan metode Time Blocking di kalender mingguan untuk memisahkan jam kuliah, rapat organisasi, dan waktu istirahat.",
-        "cf_pakar": 0.80
-    },
-    {
-        "id": "R6",
-        "nama": "Tekanan Pergaulan & Minim Dukungan Sosial (Stres Sedang)",
-        "kondisi": lambda f: f["prediksi_stres"] == 1 and f["peer_pressure"] >= 4 and f["social_support"] <= 1,
-        "rekomendasi": "Batasi distraksi media sosial saat jam belajar dan bentuk kelompok belajar kecil (2-3 teman) agar beban tugas terasa lebih ringan.",
-        "cf_pakar": 0.75
-    },
-    {
-        "id": "R7",
-        "nama": "Performa Optimal & Tidur Terjaga (Stres Rendah)",
-        "kondisi": lambda f: f["prediksi_stres"] == 0 and f["academic_performance"] >= 4 and f["sleep_quality"] >= 4,
-        "rekomendasi": "Pertahankan ritme manajemen waktu saat ini dan gunakan 20% waktu luang mingguan untuk pengembangan skill atau portofolio karier.",
-        "cf_pakar": 0.90
-    },
-    {
-        "id": "R8",
-        "nama": "Beban Ringan & Waktu Luang Berlebih (Stres Rendah)",
-        "kondisi": lambda f: f["prediksi_stres"] == 0 and f["study_load"] <= 2 and f["extracurricular_activities"] <= 2,
-        "rekomendasi": "Manfaatkan waktu luang secara terstruktur dengan menyusun jadwal belajar mandiri atau mengikuti kegiatan riset bersama dosen.",
-        "cf_pakar": 0.80
-    },
-    {
-        "id": "R9",
-        "nama": "Aturan Penyeimbang Jadwal Harian (Fallback)",
-        "kondisi": lambda f: True,
-        "rekomendasi": "Buat daftar prioritas harian (To-Do List maksimal 3 tugas utama per hari) dan evaluasi penggunaan waktu setiap akhir pekan.",
-        "cf_pakar": 0.65
-    }
-]
-
-def jalankan_inferensi(input_dict):
-    df_user = pd.DataFrame([input_dict])[FITUR_8]
-    kelas = int(model_catboost.predict(df_user)[0][0])
-    probabilitas = model_catboost.predict_proba(df_user)[0]
-    cf_fakta = float(np.max(probabilitas))
-
-    working_memory = input_dict.copy()
-    working_memory["prediksi_stres"] = kelas
-
-    aturan_aktif = []
-    for aturan in BASIS_ATURAN:
-        if aturan["kondisi"](working_memory):
-            if aturan["id"] == "R9" and len(aturan_aktif) > 0:
-                continue
-            cf_hasil = round(cf_fakta * aturan["cf_pakar"], 4)
-            aturan_aktif.append({
-                "id": aturan["id"],
-                "nama": aturan["nama"],
-                "rekomendasi": aturan["rekomendasi"],
-                "cf_pakar": aturan["cf_pakar"],
-                "cf_hasil": cf_hasil
-            })
-
-    cf_total = aturan_aktif[0]["cf_hasil"]
-    for i in range(1, len(aturan_aktif)):
-        cf_total = cf_total + aturan_aktif[i]["cf_hasil"] * (1 - cf_total)
-
-    return kelas, probabilitas, aturan_aktif, round(cf_total, 4)
-
-st.title("Sistem Klasifikasi Stres Akademik & Rekomendasi Manajemen Waktu")
-st.markdown("Studi Kasus Mahasiswa Universitas Halu Oleo (UHO) | Integrasi CatBoost (8 Fitur) & Forward Chaining - Certainty Factor")
-st.divider()
-
-with st.sidebar:
-    st.header("Input Kondisi Akademik")
-    sleep_quality = st.slider("1. Kualitas Tidur (0=Buruk, 5=Sangat Baik)", 0, 5, 2)
-    academic_performance = st.slider("2. Performa Akademik / IPK (0=Rendah, 5=Memuaskan)", 0, 5, 3)
-    study_load = st.slider("3. Beban Tugas & Kuliah (0=Ringan, 5=Sangat Berat)", 0, 5, 4)
-    teacher_student = st.slider("4. Komunikasi dengan Dosen (0=Sulit, 5=Terbuka)", 0, 5, 3)
-    future_career = st.slider("5. Kekhawatiran Karier & Lulus (0=Tenang, 5=Cemas)", 0, 5, 4)
-    social_support = st.slider("6. Dukungan Sosial (0=Tidak Ada, 3=Sangat Kuat)", 0, 3, 2)
-    peer_pressure = st.slider("7. Tekanan Teman Sebaya (0=Tidak Ada, 5=Tinggi)", 0, 5, 3)
-    extracurricular = st.slider("8. Kepadatan Organisasi/UKM (0=Tidak Aktif, 5=Padat)", 0, 5, 3)
-
-data_mahasiswa = {
-    "sleep_quality": sleep_quality,
-    "academic_performance": academic_performance,
-    "study_load": study_load,
-    "teacher_student_relationship": teacher_student,
-    "future_career_concerns": future_career,
-    "social_support": social_support,
-    "peer_pressure": peer_pressure,
-    "extracurricular_activities": extracurricular
-}
-
-kelas_pred, prob_array, daftar_aturan, cf_gabungan = jalankan_inferensi(data_mahasiswa)
-label_kelas = {0: "Stres Rendah", 1: "Stres Sedang", 2: "Stres Tinggi"}
-status_teks = label_kelas[kelas_pred]
-
-tab1, tab2, tab3 = st.tabs([
-    "Hasil Diagnosis & Rekomendasi",
-    "Perbandingan Model ML",
-    "Basis Pengetahuan Aturan Pakar"
-])
-
-with tab1:
-    col_m1, col_m2, col_m3 = st.columns(3)
-    col_m1.metric("Prediksi Tingkat Stres", status_teks)
-    col_m2.metric("Keyakinan Model CatBoost", f"{np.max(prob_array)*100:.2f}%")
-    col_m3.metric("Keyakinan Rekomendasi (CF)", f"{cf_gabungan*100:.2f}%")
-
-    if kelas_pred == 0:
-        st.success(f"Status: {status_teks} — Kondisi stres akademik terkendali. Pertahankan keseimbangan jadwal belajar dan istirahat.")
-    elif kelas_pred == 1:
-        st.warning(f"Status: {status_teks} — Terdeteksi peningkatan tekanan akademik. Diperlukan penyesuaian manajemen waktu.")
+        """, unsafe_allow_html=True)
     else:
-        st.error(f"Status: {status_teks} — Tingkat stres akademik tinggi. Segera terapkan langkah prioritas manajemen waktu di bawah ini.")
-
-    col_g1, col_g2 = st.columns(2)
-
-    with col_g1:
-        st.subheader("Distribusi Probabilitas CatBoost")
-        fig1, ax1 = plt.subplots(figsize=(5.5, 3.2))
-        kategori = ["Stres Rendah (0)", "Stres Sedang (1)", "Stres Tinggi (2)"]
-        warna = ["#2ecc71", "#f39c12", "#e74c3c"]
-        persen = [round(p * 100, 2) for p in prob_array]
-        bars = ax1.barh(kategori, persen, color=warna, height=0.5)
-        ax1.set_xlim(0, 118)
-        ax1.set_xlabel("Probabilitas (%)")
-        ax1.spines["top"].set_visible(False)
-        ax1.spines["right"].set_visible(False)
-        for b, v in zip(bars, persen):
-            ax1.text(v + 2, b.get_y() + b.get_height()/2, f"{v}%", va="center", fontweight="bold")
-        plt.tight_layout()
-        st.pyplot(fig1)
-
-    with col_g2:
-        st.subheader("Profil Skor 8 Faktor Akademik")
-        df_profil = pd.DataFrame({
-            "Faktor": ["Tidur", "Akademik", "Beban Tugas", "Dosen", "Karier", "Dukungan", "Tekanan", "Organisasi"],
-            "Skor": list(data_mahasiswa.values())
-        })
-        st.bar_chart(df_profil.set_index("Faktor"), height=265)
-
-    st.subheader("Strategi Manajemen Waktu Personal (Forward Chaining - CF)")
-    for r in daftar_aturan:
-        st.info(f"[{r['id']}] {r['nama']} (Keyakinan Aturan: {r['cf_hasil']*100:.1f}% | Bobot Pakar: {r['cf_pakar']})\n\n{r['rekomendasi']}")
-
-with tab2:
-    st.subheader("Hasil Evaluasi Eksperimen Model (Stratified 5-Fold CV & Data Uji)")
-    try:
-        df_eksperimen = pd.read_csv("hasil_eksperimen_uho.csv")
-        st.dataframe(df_eksperimen, use_container_width=True, hide_index=True)
-    except FileNotFoundError:
-        st.info("File hasil_eksperimen_uho.csv belum ditemukan.")
-
-with tab3:
-    st.subheader("Basis Pengetahuan Aturan IF-THEN (Forward Chaining)")
-    df_rules = pd.DataFrame([
-        {
-            "Kode Aturan": a["id"],
-            "Kondisi Pemicu": a["nama"],
-            "CF Pakar": a["cf_pakar"],
-            "Rekomendasi Manajemen Waktu": a["rekomendasi"]
+        # Susun urutan fitur sesuai pelatihan model.
+        input_dict = {
+            "anxiety_level": anxiety_level,
+            "depression": depression,
+            "sleep_quality": sleep_quality,
+            "academic_performance": academic_performance,
+            "study_load": study_load,
+            "future_career_concerns": future_career_concerns,
+            "extracurricular_activities": extracurricular_activities,
+            "social_support": social_support
         }
-        for a in BASIS_ATURAN
-    ])
-    st.dataframe(df_rules, use_container_width=True, hide_index=True)
+
+        urutan_fitur = meta.get("fitur", list(input_dict.keys()))
+
+        # Pastikan seluruh fitur yang dibutuhkan model tersedia.
+        fitur_hilang = [fitur for fitur in urutan_fitur if fitur not in input_dict]
+        if fitur_hilang:
+            st.error(
+                "Fitur berikut tidak ditemukan pada input aplikasi: "
+                + ", ".join(fitur_hilang)
+            )
+            st.stop()
+
+        df_input = pd.DataFrame(
+            [[input_dict[fitur] for fitur in urutan_fitur]],
+            columns=urutan_fitur
+        )
+
+        # Prediksi kelas dan probabilitas dari CatBoost.
+        pred_kelas = int(np.asarray(model.predict(df_input)).flatten()[0])
+        proba = model.predict_proba(df_input)[0]
+        conf_model = round(float(np.max(proba)) * 100, 1)
+
+        label_map = {
+            0: (
+                "STRES RENDAH",
+                "status-rendah",
+                "🟢 Kondisi psikologis dan beban akademik Anda tergolong terkendali."
+            ),
+            1: (
+                "STRES SEDANG",
+                "status-sedang",
+                "🟡 Terdeteksi tekanan akademik/emosional moderat yang perlu dikelola."
+            ),
+            2: (
+                "STRES TINGGI",
+                "status-tinggi",
+                "🔴 Terdeteksi beban stres tinggi. Disarankan segera melakukan langkah pemulihan."
+            )
+        }
+
+        if pred_kelas not in label_map:
+            st.error(
+                f"Label kelas hasil model ({pred_kelas}) tidak dikenali. "
+                "Periksa kembali pemetaan label pada dataset."
+            )
+            st.stop()
+
+        judul_status, css_status, ket_status = label_map[pred_kelas]
+
+        st.markdown(
+            f"""
+            <div class="status-box {css_status}">
+                <div style="font-size:0.85rem; font-weight:700; letter-spacing:0.5px;">
+                    KATEGORI TINGKAT STRES
+                </div>
+                <h2 style="margin:0.45rem 0;">{judul_status}</h2>
+                <p style="margin:0;">{ket_status}</p>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+        # Metrik probabilitas model dan CF sistem pakar.
+        rekomendasi_list, cf_total = hitung_sistem_pakar(pred_kelas, input_dict)
+
+        m1, m2 = st.columns(2)
+        m1.metric("Probabilitas Model CatBoost", f"{conf_model}%")
+        m2.metric("Keyakinan Pakar (CF Gabungan)", f"{cf_total}%")
+
+        # Rincian probabilitas tiga kelas.
+        with st.expander("Lihat Rincian Probabilitas Tiap Kelas"):
+            st.write(f"- **Stres Rendah:** {proba[0] * 100:.1f}%")
+            st.write(f"- **Stres Sedang:** {proba[1] * 100:.1f}%")
+            st.write(f"- **Stres Tinggi:** {proba[2] * 100:.1f}%")
+
+        st.markdown("#### 💡 Rekomendasi Penanganan Terpersonalisasi")
+
+        for judul_rec, isi_rec, cf_item in rekomendasi_list:
+            st.markdown(
+                f"""
+                <div class="rec-card">
+                    <strong>{judul_rec}</strong><br>
+                    <span style="font-size:0.85rem; color:#64748B;">
+                        CF Rule: {cf_item:.2f}
+                    </span>
+                    <p style="margin:0.55rem 0 0 0;">{isi_rec}</p>
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+
+        st.caption(
+            "Catatan: Hasil ini merupakan keluaran model klasifikasi dan sistem rekomendasi, "
+            "bukan diagnosis medis atau psikologis."
+        )
